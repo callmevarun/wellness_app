@@ -5,11 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
-from customers.models import CustomerProfile
-
 
 class Product(models.Model):
-
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
@@ -17,6 +14,12 @@ class Product(models.Model):
     )
 
     name = models.CharField(max_length=150)
+
+    brand = models.CharField(
+        max_length=100,
+        blank=True
+    )
+
     description = models.TextField(blank=True)
 
     unit = models.CharField(max_length=50)
@@ -26,7 +29,7 @@ class Product(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return self.name
+        return f"{self.brand} {self.name}".strip()
 
 
 class CustomerProduct(models.Model):
@@ -43,7 +46,7 @@ class CustomerProduct(models.Model):
     )
 
     customer = models.ForeignKey(
-        CustomerProfile,
+        "customers.CustomerProfile",
         on_delete=models.PROTECT,
         related_name="customer_products"
     )
@@ -108,14 +111,21 @@ class StockTransaction(models.Model):
         related_name="stock_transactions"
     )
 
+    # A dose may have several transactions if its report is corrected.
+    dose_log = models.ForeignKey(
+        "tracking.DoseLog",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="stock_transactions"
+    )
+
     transaction_type = models.CharField(
         max_length=15,
         choices=TransactionType.choices
     )
 
-    # Positive = stock added
-    # Negative = stock removed
-
+    # Positive = stock added; negative = stock removed.
     quantity = models.DecimalField(
         max_digits=10,
         decimal_places=2
@@ -131,6 +141,13 @@ class StockTransaction(models.Model):
 
     reason = models.TextField(blank=True)
 
+    # Used by services to prevent duplicate processing.
+    idempotency_key = models.UUIDField(
+        unique=True,
+        null=True,
+        blank=True
+    )
+
     class Meta:
         constraints = [
             models.CheckConstraint(
@@ -139,23 +156,32 @@ class StockTransaction(models.Model):
                         transaction_type="PURCHASE",
                         quantity__gt=0
                     )
-                    |
-                    Q(
+                    | Q(
                         transaction_type="RETURN",
                         quantity__gt=0
                     )
-                    |
-                    Q(
+                    | Q(
                         transaction_type="CONSUMPTION",
                         quantity__lt=0
                     )
-                    |
-                    (
+                    | (
                         Q(transaction_type="ADJUSTMENT")
                         & ~Q(quantity=0)
                     )
                 ),
                 name="stock_transaction_quantity_valid"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(dose_log__isnull=True)
+                    | Q(
+                        transaction_type__in=[
+                            "CONSUMPTION",
+                            "ADJUSTMENT"
+                        ]
+                    )
+                ),
+                name="dose_stock_transaction_type_valid"
             )
         ]
 

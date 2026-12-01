@@ -17,7 +17,6 @@ class CustomerProfile(models.Model):
     class CoachingMode(models.TextChoices):
         ONLINE = "ONLINE", "Online"
         OFFLINE = "OFFLINE", "Offline"
-        HYBRID = "HYBRID", "Hybrid"
 
     id = models.UUIDField(
         primary_key=True,
@@ -27,7 +26,7 @@ class CustomerProfile(models.Model):
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="customer_profile"
     )
 
@@ -47,41 +46,159 @@ class CustomerProfile(models.Model):
         default=ApprovalStatus.PENDING
     )
 
-    approved_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="approved_customers"
+    def __str__(self):
+        return self.user.email
+
+
+class CustomerStatusHistory(models.Model):
+
+    class Source(models.TextChoices):
+        CUSTOMER = "CUSTOMER", "Customer"
+        STAFF = "STAFF", "Staff"
+        SYSTEM = "SYSTEM", "System"
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False
     )
 
-    approved_at = models.DateTimeField(
+    customer = models.ForeignKey(
+        CustomerProfile,
+        on_delete=models.PROTECT,
+        related_name="status_history"
+    )
+
+    old_status = models.CharField(
+        max_length=20,
+        choices=CustomerProfile.ApprovalStatus.choices,
         null=True,
         blank=True
     )
 
+    new_status = models.CharField(
+        max_length=20,
+        choices=CustomerProfile.ApprovalStatus.choices
+    )
+
+    source = models.CharField(
+        max_length=10,
+        choices=Source.choices
+    )
+
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="customer_status_changes"
+    )
+
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    reason = models.TextField(blank=True)
+
     class Meta:
-        constraints = [
-            models.CheckConstraint(
-                condition=(
-                    Q(
-                        approval_status="APPROVED",
-                        approved_by__isnull=False,
-                        approved_at__isnull=False
-                    )
-                    |
-                    (
-                        ~Q(approval_status="APPROVED")
-                        & Q(approved_by__isnull=True)
-                        & Q(approved_at__isnull=True)
-                    )
-                ),
-                name="customer_approval_fields_consistent"
+        indexes = [
+            models.Index(
+                fields=["customer", "-changed_at"],
+                name="cust_status_history_idx"
             )
         ]
 
     def __str__(self):
-        return self.user.email
+        return (
+            f"{self.customer} - "
+            f"{self.old_status or 'NEW'} -> {self.new_status}"
+        )
+
+
+class CoachingModeChangeRequest(models.Model):
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False
+    )
+
+    customer = models.ForeignKey(
+        CustomerProfile,
+        on_delete=models.PROTECT,
+        related_name="coaching_mode_requests"
+    )
+
+    requested_mode = models.CharField(
+        max_length=10,
+        choices=CustomerProfile.CoachingMode.choices
+    )
+
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING
+    )
+
+    requested_at = models.DateTimeField(auto_now_add=True)
+
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reviewed_coaching_requests"
+    )
+
+    reviewed_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    reason = models.TextField(blank=True)
+
+    staff_note = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["customer"],
+                condition=Q(status="PENDING"),
+                name="one_pending_mode_request"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (
+                        Q(status="PENDING")
+                        & Q(reviewed_by__isnull=True)
+                        & Q(reviewed_at__isnull=True)
+                    )
+                    |
+                    (
+                        Q(status__in=["APPROVED", "REJECTED"])
+                        & Q(reviewed_by__isnull=False)
+                        & Q(reviewed_at__isnull=False)
+                    )
+                ),
+                name="mode_request_review_consistent"
+            )
+        ]
+
+        indexes = [
+            models.Index(
+                fields=["customer", "-requested_at"],
+                name="mode_request_history_idx"
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.customer} - "
+            f"{self.requested_mode} - {self.status}"
+        )
 
 
 class WellnessGoal(models.Model):
@@ -105,7 +222,7 @@ class WellnessGoal(models.Model):
 
     customer = models.ForeignKey(
         CustomerProfile,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="goals"
     )
 
@@ -122,13 +239,21 @@ class WellnessGoal(models.Model):
     )
 
     start_date = models.DateField()
-    target_date = models.DateField(null=True, blank=True)
+
+    target_date = models.DateField(
+        null=True,
+        blank=True
+    )
 
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
         default=Status.ACTIVE
     )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         constraints = [

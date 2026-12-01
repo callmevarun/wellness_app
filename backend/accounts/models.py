@@ -12,6 +12,7 @@ class User(AbstractUser):
     class Role(models.TextChoices):
         STAFF = "STAFF", "Staff"
         CUSTOMER = "CUSTOMER", "Customer"
+        TECH_ADMIN = "TECH_ADMIN", "Technical Admin"
 
     id = models.UUIDField(
         primary_key=True,
