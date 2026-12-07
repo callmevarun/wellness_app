@@ -9,7 +9,13 @@ from dotenv import load_dotenv
 # BASE DIRECTORY AND ENVIRONMENT
 # --------------------------------------------------
 
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+def require_env(name):
+    value = os.getenv(name)
+    if not value:
+        raise ImproperlyConfigured(f"{name} is missing from the environment")
+    return value
 
 load_dotenv(BASE_DIR / ".env")
 
@@ -109,9 +115,9 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME", "wellness_db"),
-        "USER": os.getenv("DB_USER", "postgres"),
-        "PASSWORD": os.getenv("DB_PASSWORD", ""),
+        "NAME": require_env("DB_NAME"),          # was os.getenv("DB_NAME", "wellness_db")
+        "USER": require_env("DB_USER"),          # was os.getenv("DB_USER", "postgres")
+        "PASSWORD": require_env("DB_PASSWORD"),  # was os.getenv("DB_PASSWORD", "")
         "HOST": os.getenv("DB_HOST", "localhost"),
         "PORT": os.getenv("DB_PORT", "5432"),
         "CONN_MAX_AGE": 60,
@@ -151,8 +157,8 @@ AUTH_PASSWORD_VALIDATORS = [
 # --------------------------------------------------
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.SessionAuthentication",
+        "DEFAULT_PERMISSION_CLASSES": [
+        "accounts.permissions.HasApprovedAccess",   # was "rest_framework.permissions.IsAuthenticated"
     ],
 
     "DEFAULT_PERMISSION_CLASSES": [

@@ -1,14 +1,19 @@
-
 import uuid
 
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 from customers.models import CustomerProfile
 
 
 class WeightRecord(models.Model):
+    """
+    Append-only: a mistake is fixed by adding a new record that points at the
+    wrong one through `corrects`. The wrong record stays. A customer's current
+    weight is their latest record that has not been corrected.
+    """
+
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
@@ -26,6 +31,7 @@ class WeightRecord(models.Model):
         decimal_places=2
     )
 
+    # When the weight was measured (entered by staff; the service rejects future times)
     recorded_at = models.DateTimeField()
 
     recorded_by = models.ForeignKey(
@@ -34,18 +40,39 @@ class WeightRecord(models.Model):
         related_name="weight_records_created"
     )
 
+    # NEW: the record this one replaces; one-to-one so a record can be corrected only once
+    corrects = models.OneToOneField(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="corrected_by"
+    )
+
     notes = models.TextField(blank=True)
+
+    # NEW: when the row was entered (recorded_at is when it was measured)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-recorded_at"]
-
         constraints = [
+            # CHANGED: a sanity range that catches a misplaced decimal (700 instead of 70.0)
             models.CheckConstraint(
-                condition=Q(weight_kg__gt=0),
-                name="weight_must_be_positive"
-            )
+                condition=Q(weight_kg__gte=20) & Q(weight_kg__lte=400),
+                name="weight_in_plausible_range"
+            ),
+            # NEW: a record cannot correct itself
+            models.CheckConstraint(
+                condition=~Q(corrects=F("id")),
+                name="weight_cannot_correct_itself"
+            ),
+            # NEW: a correction must explain itself
+            models.CheckConstraint(
+                condition=Q(corrects__isnull=True) | ~Q(notes=""),
+                name="weight_correction_needs_note"
+            ),
         ]
-
         indexes = [
             models.Index(
                 fields=["customer", "-recorded_at"],
@@ -53,16 +80,29 @@ class WeightRecord(models.Model):
             )
         ]
 
+    # NEW: append-only; refuse to modify an existing row
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError("Weight records are immutable; add a correcting record instead")
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.customer} - {self.weight_kg} kg"
 
 
 class ConsumptionSchedule(models.Model):
+    """
+    To change a dose, end this schedule (effective_until) and create a new one.
+    A schedule is active when today falls inside its date range and its
+    customer product is ACTIVE. The service layer rejects overlapping
+    schedules for the same product and time.
+    """
 
     class TimeSlot(models.TextChoices):
         MORNING = "MORNING", "Morning"
         AFTERNOON = "AFTERNOON", "Afternoon"
         EVENING = "EVENING", "Evening"
+        NIGHT = "NIGHT", "Night"  # NEW: your mom said "morning or night"
         OTHER = "OTHER", "Other"
 
     id = models.UUIDField(
@@ -90,12 +130,13 @@ class ConsumptionSchedule(models.Model):
     )
 
     effective_from = models.DateField()
+
     effective_until = models.DateField(
         null=True,
         blank=True
     )
 
-    is_active = models.BooleanField(default=True)
+    # REMOVED: is_active (it could disagree with effective_until)
 
     class Meta:
         constraints = [
@@ -124,11 +165,16 @@ class ConsumptionSchedule(models.Model):
 
 
 class DoseLog(models.Model):
+    """
+    One scheduled dose on one day. consumption_date is the day the dose belongs
+    to (Asia/Kolkata), even if it is reported after midnight. Stock is deducted
+    when the dose is reported CONSUMED; verification is a later check by staff.
+    """
 
     class Status(models.TextChoices):
-        PENDING = "PENDING", "Pending"
+        PENDING = "PENDING", "Pending"            # not reported yet; never changed automatically
         CONSUMED = "CONSUMED", "Consumed"
-        NOT_CONSUMED = "NOT_CONSUMED", "Not Consumed"
+        SKIPPED = "SKIPPED", "Skipped"            # CHANGED: replaces NOT_CONSUMED
 
     id = models.UUIDField(
         primary_key=True,
@@ -157,6 +203,13 @@ class DoseLog(models.Model):
         max_length=20,
         choices=Status.choices,
         default=Status.PENDING
+    )
+
+    # NEW: the part of a consumed dose that recorded stock could not cover
+    shortfall_quantity = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0
     )
 
     consumed_at = models.DateTimeField(
@@ -188,6 +241,7 @@ class DoseLog(models.Model):
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
+
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -226,6 +280,36 @@ class DoseLog(models.Model):
                 ),
                 name="dose_verification_fields_valid"
             ),
+            # NEW: a dose nobody has reported cannot be verified
+            models.CheckConstraint(
+                condition=Q(verified_by__isnull=True) | ~Q(status="PENDING"),
+                name="dose_verified_only_if_reported"
+            ),
+            # NEW: any reported dose has both report times, in the right order
+            models.CheckConstraint(
+                condition=(
+                    Q(status="PENDING")
+                    | (
+                        Q(first_reported_at__isnull=False)
+                        & Q(last_reported_at__isnull=False)
+                        & Q(last_reported_at__gte=F("first_reported_at"))
+                    )
+                ),
+                name="dose_reported_times_valid"
+            ),
+            # NEW: shortfall is between 0 and the dose size
+            models.CheckConstraint(
+                condition=(
+                    Q(shortfall_quantity__gte=0)
+                    & Q(shortfall_quantity__lte=F("quantity"))
+                ),
+                name="dose_shortfall_in_range"
+            ),
+            # NEW: only a consumed dose can have a shortfall
+            models.CheckConstraint(
+                condition=Q(shortfall_quantity=0) | Q(status="CONSUMED"),
+                name="dose_shortfall_only_if_consumed"
+            ),
         ]
 
         indexes = [
@@ -250,6 +334,13 @@ class DoseLogHistory(models.Model):
         STAFF = "STAFF", "Staff"
         SYSTEM = "SYSTEM", "System"
 
+    # NEW: what happened, so "reported, then verified" reads clearly
+    class Action(models.TextChoices):
+        CREATE = "CREATE", "Created"
+        REPORT = "REPORT", "Reported"
+        CORRECT = "CORRECT", "Corrected"
+        VERIFY = "VERIFY", "Verified"
+
     id = models.UUIDField(
         primary_key=True,
         default=uuid.uuid4,
@@ -260,6 +351,11 @@ class DoseLogHistory(models.Model):
         DoseLog,
         on_delete=models.PROTECT,
         related_name="history"
+    )
+
+    action = models.CharField(
+        max_length=10,
+        choices=Action.choices
     )
 
     old_status = models.CharField(
@@ -293,7 +389,22 @@ class DoseLogHistory(models.Model):
 
     class Meta:
         ordering = ["-changed_at"]
-
+        constraints = [
+            # NEW: the database itself rejects an action that isn't one of the four
+            models.CheckConstraint(
+                condition=Q(action__in=["CREATE", "REPORT", "CORRECT", "VERIFY"]),
+                name="dose_history_valid_action"
+            ),
+            # NEW: SYSTEM changes have no user, STAFF changes must name one, CUSTOMER may either
+            models.CheckConstraint(
+                condition=(
+                    Q(source="SYSTEM", changed_by__isnull=True)
+                    | Q(source="STAFF", changed_by__isnull=False)
+                    | Q(source="CUSTOMER")
+                ),
+                name="dose_history_source_consistent"
+            ),
+        ]
         indexes = [
             models.Index(
                 fields=["dose_log", "-changed_at"],
@@ -302,141 +413,7 @@ class DoseLogHistory(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.dose_log} - {self.new_status}"
+        return f"{self.dose_log} - {self.action} - {self.new_status}"
 
 
-class CenterAttendance(models.Model):
-
-    class Status(models.TextChoices):
-        PRESENT = "PRESENT", "Present"
-        ABSENT = "ABSENT", "Absent"
-        UNCONFIRMED = "UNCONFIRMED", "Unconfirmed"
-
-    class Source(models.TextChoices):
-        CUSTOMER = "CUSTOMER", "Customer"
-        STAFF = "STAFF", "Staff"
-        SYSTEM = "SYSTEM", "System"
-
-    id = models.UUIDField(
-        primary_key=True,
-        default=uuid.uuid4,
-        editable=False
-    )
-
-    customer = models.ForeignKey(
-        CustomerProfile,
-        on_delete=models.PROTECT,
-        related_name="attendance_records"
-    )
-
-    attendance_date = models.DateField()
-
-    status = models.CharField(
-        max_length=20,
-        choices=Status.choices,
-        default=Status.UNCONFIRMED
-    )
-
-    source = models.CharField(
-        max_length=20,
-        choices=Source.choices,
-        default=Source.SYSTEM
-    )
-
-    reported_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="attendance_records_updated"
-    )
-
-    reported_at = models.DateTimeField(
-        null=True,
-        blank=True
-    )
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["-attendance_date"]
-
-        constraints = [
-            models.UniqueConstraint(
-                fields=["customer", "attendance_date"],
-                name="unique_customer_daily_attendance"
-            )
-        ]
-
-        indexes = [
-            models.Index(
-                fields=["attendance_date", "status"],
-                name="attendance_date_status_idx"
-            )
-        ]
-
-    def __str__(self):
-        return f"{self.customer} - {self.attendance_date} - {self.status}"
-
-
-class AttendanceHistory(models.Model):
-
-    class Source(models.TextChoices):
-        CUSTOMER = "CUSTOMER", "Customer"
-        STAFF = "STAFF", "Staff"
-        SYSTEM = "SYSTEM", "System"
-
-    id = models.UUIDField(
-        primary_key=True,
-        default=uuid.uuid4,
-        editable=False
-    )
-
-    attendance = models.ForeignKey(
-        CenterAttendance,
-        on_delete=models.PROTECT,
-        related_name="history"
-    )
-
-    old_status = models.CharField(
-        max_length=20,
-        choices=CenterAttendance.Status.choices,
-        null=True,
-        blank=True
-    )
-
-    new_status = models.CharField(
-        max_length=20,
-        choices=CenterAttendance.Status.choices
-    )
-
-    source = models.CharField(
-        max_length=20,
-        choices=Source.choices
-    )
-
-    changed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="attendance_changes"
-    )
-
-    changed_at = models.DateTimeField(auto_now_add=True)
-
-    reason = models.TextField(blank=True)
-
-    class Meta:
-        ordering = ["-changed_at"]
-
-        indexes = [
-            models.Index(
-                fields=["attendance", "-changed_at"],
-                name="attendance_history_date_idx"
-            )
-        ]
-
-    def __str__(self):
-        return f"{self.attendance} - {self.new_status}"
+# REMOVED: CenterAttendance and AttendanceHistory (attendance is not tracked)
