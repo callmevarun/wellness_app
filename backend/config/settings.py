@@ -157,14 +157,30 @@ AUTH_PASSWORD_VALIDATORS = [
 # --------------------------------------------------
 
 REST_FRAMEWORK = {
-        "DEFAULT_PERMISSION_CLASSES": [
-        "accounts.permissions.HasApprovedAccess",   # was "rest_framework.permissions.IsAuthenticated"
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",    # the only way to authenticate
     ],
 
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
+        "accounts.permissions.HasApprovedAccess",                 # one entry only: default-deny
     ],
+
+    "DEFAULT_THROTTLE_RATES": {
+        "register": "5/hour",
+        "login": "10/minute",
+        "email_verification": "10/hour",
+    },
 }
+
+
+# --------------------------------------------------
+# EMAIL
+# --------------------------------------------------
+# The default prints emails in the terminal instead of sending them,
+# which is what you want while developing.
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Wellness App <no-reply@localhost>")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")   # where the verification link points
 
 
 # --------------------------------------------------
