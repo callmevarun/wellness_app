@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from notifications.models import Notification
 from accounts import services as account_services
+from accounts.testing import mfa_client
 from .models import CustomerProfile
 
 User = get_user_model()
@@ -138,12 +139,13 @@ class StaffAlertTests(TestCase):
         _, client = registered_client()
         client.patch(URL, FULL, format="json")
         self.assertEqual(self.alerts().count(), 0)
+
+
 class StaffDecisionTests(TestCase):
     def setUp(self):
         cache.clear()
         self.staff_user = make_staff()
-        self.staff = APIClient()
-        self.staff.post("/api/auth/login/", {"email": "staff@example.com", "password": PW}, format="json")
+        self.staff = mfa_client("staff@example.com", PW)       # password, then a code from a fresh device
 
     def ready_customer(self, email="ready@example.com"):
         user, client = registered_client(email)
@@ -196,8 +198,9 @@ class StaffDecisionTests(TestCase):
         self.assertEqual(res.status_code, 200)
         note = Notification.objects.get(user=user, notification_type="CUSTOMER_STATUS")
         self.assertNotIn("Not a client", note.message)                             # the customer never sees the reason
-        newest = user.customer_profile.status_history.order_by("-changed_at").first()   # newest row, explicitly
+        newest = user.customer_profile.status_history.order_by("-changed_at").first()
         self.assertEqual(newest.reason, "Not a client of ours")
+
     def test_suspend_and_reinstate(self):
         user, _ = self.ready_customer()
         self.assertEqual(self.set_status(user, "SUSPENDED", "x").status_code, 409)   # cannot suspend a pending customer
@@ -227,8 +230,7 @@ class StaffDecisionTests(TestCase):
 
     def test_technical_admin_cannot_decide(self):
         User.objects.create_superuser("admin@example.com", PW)
-        admin = APIClient()
-        admin.post("/api/auth/login/", {"email": "admin@example.com", "password": PW}, format="json")
+        admin = mfa_client("admin@example.com", PW)            # fully verified, so only the role can refuse
         user, _ = self.ready_customer()
         self.assertEqual(self.set_status(user, "APPROVED", client=admin).status_code, 403)
         self.assertEqual(admin.get("/api/customers/").status_code, 403)

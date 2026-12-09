@@ -1,17 +1,20 @@
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, login, logout
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-
-from . import services
+from . import mfa, services
 from .access import get_access_state
-from .serializers import EmailSerializer, LoginSerializer, RegisterSerializer, TokenSerializer
-
+from .serializers import (
+    CodeSerializer, EmailSerializer, LoginSerializer, PasswordResetConfirmSerializer, RegisterSerializer, TokenSerializer,
+)
 GENERIC_REGISTER = {"detail": "If this email can be registered, a verification email has been sent."}
 GENERIC_RESEND = {"detail": "If this account needs verification, an email has been sent."}
 
 
+@method_decorator(csrf_protect, name="dispatch")          # DRF skips CSRF for anonymous users; force it
 class LoginView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]      # NEW: limits repeated attempts
@@ -83,3 +86,69 @@ class ResendVerificationView(APIView):
         serializer.is_valid(raise_exception=True)
         services.resend_verification(serializer.validated_data["email"])
         return Response(GENERIC_RESEND, status=202)
+class LogoutView(APIView):
+    permission_classes = [IsAuthenticated]       # any logged-in user may log out, whatever their approval status
+
+    def post(self, request):
+        logout(request)                          # deletes the session on the server
+        return Response({"detail": "Logged out."})
+@method_decorator(ensure_csrf_cookie, name="dispatch")    # makes Django send the csrftoken cookie
+class CsrfView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return Response({"detail": "CSRF cookie set."})
+GENERIC_RESET = {"detail": "If an account exists for this email, a reset link has been sent."}
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        serializer = EmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.request_password_reset(serializer.validated_data["email"])
+        return Response(GENERIC_RESET, status=202)                   # identical whether or not the account exists
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            services.confirm_password_reset(data["uid"], data["token"], data["password"])
+        except services.InvalidResetLink:
+            return Response({"detail": "This link is invalid or has expired."}, status=400)
+        except services.PasswordRejected as exc:
+            return Response({"password": exc.messages}, status=400)
+        return Response({"detail": "Password changed. You can now log in."})
+class MfaVerifyView(APIView):
+    permission_classes = [IsAuthenticated]       # step two: the password step has already happened
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "mfa"
+
+    def post(self, request):
+        user = request.user
+        if not mfa.requires_mfa(user):
+            return Response({"detail": "This account does not use multi-factor login."}, status=403)
+        if not mfa.has_totp_device(user):
+            return Response(
+                {"detail": "Multi-factor login is not set up for this account. Contact the administrator."},
+                status=400,
+            )
+        serializer = CodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        device, kind = mfa.verify_code(request, serializer.validated_data["code"])
+        if device is None:
+            return Response({"detail": "That code is not valid."}, status=400)    # never says which part was wrong
+        payload = {"access_state": get_access_state(request.user).value}
+        if kind == "recovery":
+            payload["recovery_code_used"] = True
+            payload["recovery_codes_remaining"] = mfa.recovery_codes_remaining(user)
+        return Response(payload)

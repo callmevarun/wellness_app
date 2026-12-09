@@ -1,15 +1,21 @@
 import re
+from io import StringIO
+from unittest import mock
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail, signing
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from customers.models import CustomerProfile, CustomerStatusHistory
 from . import services
 from .access import AccessState, get_access_state
+from .testing import add_device
 
 User = get_user_model()
 PW = "S0me-long-pass-123"
@@ -35,11 +41,15 @@ class AccessStateTests(TestCase):
         for user, expected in cases:
             self.assertEqual(get_access_state(user), expected, user.email)
 
-    def test_staff_and_admin_ok(self):
+    def test_staff_and_admin_need_mfa(self):
         staff = User.objects.create_user("s@x.com", PW, role="STAFF")
         admin = User.objects.create_superuser("t@x.com", PW)
-        self.assertEqual(get_access_state(staff), AccessState.OK)
-        self.assertEqual(get_access_state(admin), AccessState.OK)
+        self.assertEqual(get_access_state(staff), AccessState.MFA_NOT_SET_UP)
+        self.assertEqual(get_access_state(admin), AccessState.MFA_NOT_SET_UP)
+        add_device(staff)
+        add_device(admin)
+        self.assertEqual(get_access_state(staff), AccessState.MFA_REQUIRED)   # a device exists, but this session has not passed the code step
+        self.assertEqual(get_access_state(admin), AccessState.MFA_REQUIRED)
 
 
 class RegistrationTests(TestCase):
@@ -177,6 +187,208 @@ class LoginTests(TestCase):
         user.customer_profile.approval_status = "SUSPENDED"
         user.customer_profile.save()
         self.assertEqual(client.get("/api/auth/me/").data["access_state"], "SUSPENDED")
+
+
+class LogoutAndCsrfTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_logout_ends_the_session(self):
+        make_customer("a@x.com", True, "APPROVED")
+        client = APIClient()
+        client.post("/api/auth/login/", {"email": "a@x.com", "password": PW}, format="json")
+        self.assertEqual(client.get("/api/auth/me/").status_code, 200)
+        self.assertEqual(client.post("/api/auth/logout/").status_code, 200)
+        self.assertIn(client.get("/api/auth/me/").status_code, (401, 403))
+
+    def test_pending_customer_can_log_out(self):
+        make_customer("p@x.com", True, "PENDING")
+        client = APIClient()
+        client.post("/api/auth/login/", {"email": "p@x.com", "password": PW}, format="json")
+        self.assertEqual(client.post("/api/auth/logout/").status_code, 200)
+
+    def test_logout_requires_login(self):
+        self.assertIn(APIClient().post("/api/auth/logout/").status_code, (401, 403))
+
+    def test_csrf_endpoint_sets_cookie(self):
+        client = APIClient()
+        self.assertEqual(client.get("/api/auth/csrf/").status_code, 200)
+        self.assertIn("csrftoken", client.cookies)
+
+    def test_logout_enforces_csrf_for_logged_in_users(self):
+        make_customer("c@x.com", True, "APPROVED")
+        client = APIClient(enforce_csrf_checks=True)
+        client.get("/api/auth/csrf/")                                                # login now needs a token too
+        client.post("/api/auth/login/", {"email": "c@x.com", "password": PW}, format="json",
+                    HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+        self.assertEqual(client.post("/api/auth/logout/").status_code, 403)          # no token: refused
+        client.get("/api/auth/csrf/")                                                # fetch a fresh token after login
+        token = client.cookies["csrftoken"].value
+        self.assertEqual(client.post("/api/auth/logout/", HTTP_X_CSRFTOKEN=token).status_code, 200)
+
+
+class CreateStaffCommandTests(TestCase):
+    def run_command(self, *passwords, **options):
+        options.setdefault("email", "mom@example.com")
+        with mock.patch("getpass.getpass", side_effect=list(passwords)):
+            call_command("create_staff", stdout=StringIO(), **options)
+
+    def test_creates_staff_who_can_log_in(self):
+        cache.clear()
+        self.run_command(PW, PW)
+        user = User.objects.get(email="mom@example.com")
+        self.assertEqual((user.role, user.is_staff, user.is_superuser, user.email_verified), ("STAFF", False, False, True))
+        res = APIClient().post("/api/auth/login/", {"email": "mom@example.com", "password": PW}, format="json")
+        self.assertEqual(res.data["access_state"], "MFA_NOT_SET_UP")        # cannot get in until a phone is enrolled
+
+    def test_weak_password_refused(self):
+        for bad in ["short", "12345678", "password"]:
+            with self.assertRaises(CommandError):
+                self.run_command(bad, bad)
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_mismatched_passwords_refused(self):
+        with self.assertRaises(CommandError):
+            self.run_command(PW, PW + "x")
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_second_staff_needs_the_flag(self):
+        self.run_command(PW, PW)
+        with self.assertRaises(CommandError):
+            self.run_command(PW, PW, email="dad@example.com")
+        self.assertEqual(User.objects.filter(role="STAFF").count(), 1)
+        self.run_command(PW, PW, email="dad@example.com", allow_additional=True)
+        self.assertEqual(User.objects.filter(role="STAFF").count(), 2)
+
+    def test_duplicate_and_invalid_email_refused(self):
+        make_customer("taken@example.com")
+        with self.assertRaises(CommandError):
+            self.run_command(PW, PW, email="TAKEN@example.com")
+        with self.assertRaises(CommandError):
+            self.run_command(PW, PW, email="not-an-email")
+
+
+class PasswordResetTests(TestCase):
+    NEW_PW = "Brand-new-pass-456"
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+
+    def ask(self, email):
+        return self.client.post("/api/auth/password-reset/", {"email": email}, format="json")
+
+    def link_parts(self):
+        body = mail.outbox[-1].body
+        return re.search(r"uid=([^&\s]+)&token=(\S+)", body).groups()
+
+    def confirm(self, uid, token, password=None):
+        return self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {"uid": uid, "token": token, "password": password or self.NEW_PW},
+            format="json",
+        )
+
+    def login(self, email, password):
+        return APIClient().post("/api/auth/login/", {"email": email, "password": password}, format="json")
+
+    def test_reset_works_for_customer_staff_and_tech_admin(self):
+        make_customer("cust@example.com", True, "APPROVED")
+        User.objects.create_user("staff@example.com", PW, role="STAFF")
+        User.objects.create_superuser("admin@example.com", PW)
+        for email in ["cust@example.com", "staff@example.com", "admin@example.com"]:
+            cache.clear()
+            mail.outbox.clear()
+            self.ask(email)
+            self.assertEqual(len(mail.outbox), 1, email)
+            uid, token = self.link_parts()
+            self.assertEqual(self.confirm(uid, token).status_code, 200, email)
+            self.assertEqual(self.login(email, self.NEW_PW).status_code, 200, email)
+            self.assertEqual(self.login(email, PW).status_code, 401, email)
+        self.assertEqual(User.objects.get(email="staff@example.com").role, "STAFF")           # roles untouched
+        self.assertEqual(User.objects.get(email="admin@example.com").role, "TECH_ADMIN")
+
+    def test_same_answer_for_unknown_email_and_no_email_sent(self):
+        make_customer("known@example.com", True, "APPROVED")
+        known = self.ask("known@example.com")
+        mail.outbox.clear()
+        unknown = self.ask("nobody@example.com")
+        self.assertEqual((known.status_code, known.data), (unknown.status_code, unknown.data))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_inactive_account_gets_no_email(self):
+        user = make_customer("off@example.com", True, "APPROVED")
+        User.objects.filter(pk=user.pk).update(is_active=False)
+        self.ask("off@example.com")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_link_works_only_once(self):
+        make_customer("once@example.com", True, "APPROVED")
+        self.ask("once@example.com")
+        uid, token = self.link_parts()
+        self.assertEqual(self.confirm(uid, token).status_code, 200)
+        self.assertEqual(self.confirm(uid, token, "Another-pass-789").status_code, 400)
+
+    def test_weak_password_rejected_but_link_stays_valid(self):
+        make_customer("weak@example.com", True, "APPROVED")
+        self.ask("weak@example.com")
+        uid, token = self.link_parts()
+        self.assertEqual(self.confirm(uid, token, "12345678").status_code, 400)
+        self.assertEqual(self.confirm(uid, token).status_code, 200)
+
+    def test_new_password_must_differ_from_old(self):
+        make_customer("same@example.com", True, "APPROVED")
+        self.ask("same@example.com")
+        uid, token = self.link_parts()
+        self.assertEqual(self.confirm(uid, token, PW).status_code, 400)
+
+    def test_expired_link_rejected(self):
+        make_customer("late@example.com", True, "APPROVED")
+        self.ask("late@example.com")
+        uid, token = self.link_parts()
+        with override_settings(PASSWORD_RESET_TIMEOUT=-1):
+            self.assertEqual(self.confirm(uid, token).status_code, 400)
+
+    def test_tampered_or_mismatched_links_rejected(self):
+        a = make_customer("a@example.com", True, "APPROVED")
+        make_customer("b@example.com", True, "APPROVED")
+        self.ask("a@example.com")
+        uid_a, token_a = self.link_parts()
+        self.ask("b@example.com")
+        uid_b, token_b = self.link_parts()
+        self.assertEqual(self.confirm(uid_a, token_a + "x").status_code, 400)       # altered token
+        self.assertEqual(self.confirm(uid_a, token_b).status_code, 400)             # b's token on a's account
+        self.assertEqual(self.confirm("garbage", token_a).status_code, 400)         # nonsense uid
+        self.assertEqual(self.login("a@example.com", PW).status_code, 200)          # a is untouched
+
+    def test_reset_signs_out_existing_sessions(self):
+        make_customer("sess@example.com", True, "APPROVED")
+        thief = APIClient()
+        thief.post("/api/auth/login/", {"email": "sess@example.com", "password": PW}, format="json")
+        self.assertEqual(thief.get("/api/auth/me/").status_code, 200)
+        self.ask("sess@example.com")
+        uid, token = self.link_parts()
+        self.confirm(uid, token)
+        self.assertIn(thief.get("/api/auth/me/").status_code, (401, 403))
+
+    def test_confirmation_email_sent_and_state_unchanged(self):
+        user = make_customer("pend@example.com", True, "PENDING")
+        self.ask("pend@example.com")
+        uid, token = self.link_parts()
+        self.confirm(uid, token)
+        self.assertEqual(mail.outbox[-1].subject, "Your password was changed")
+        user.refresh_from_db()
+        user.customer_profile.refresh_from_db()
+        self.assertEqual(user.customer_profile.approval_status, "PENDING")          # a reset approves nobody
+        self.assertTrue(user.email_verified)
+
+    def test_per_address_limit_and_per_ip_throttle(self):
+        make_customer("spam@example.com", True, "APPROVED")
+        for _ in range(5):
+            self.assertEqual(self.ask("spam@example.com").status_code, 202)
+        self.assertEqual(len(mail.outbox), 3)                                       # only 3 emails ever sent
+        self.assertEqual(self.ask("spam@example.com").status_code, 429)             # the 6th request from this IP
+
 
 class SettingsGuardTests(TestCase):
     def test_default_permission_is_approved_access(self):

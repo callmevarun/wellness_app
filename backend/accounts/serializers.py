@@ -33,3 +33,10 @@ class EmailSerializer(serializers.Serializer):
 
 class TokenSerializer(serializers.Serializer):
     token = serializers.CharField()
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+class CodeSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=32)           # an app code, or a recovery code
+    

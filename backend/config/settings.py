@@ -58,7 +58,9 @@ INSTALLED_APPS = [
 
     # Third-party apps
     "rest_framework",
-
+    "django_otp",
+    "django_otp.plugins.otp_totp",
+    "django_otp.plugins.otp_static",
     # Project apps
     "accounts",
     "customers",
@@ -78,6 +80,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -169,6 +172,8 @@ REST_FRAMEWORK = {
         "register": "5/hour",
         "login": "10/minute",
         "email_verification": "10/hour",
+        "password_reset": "5/hour",
+        "mfa": "5/minute",
     },
 }
 
@@ -231,3 +236,7 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
+PASSWORD_RESET_TIMEOUT = 60 * 60  
+OTP_TOTP_ISSUER = "Wellness App"          # the name shown in the authenticator app
+OTP_TOTP_THROTTLE_FACTOR = 2              # failed codes lock a device out for 2, 4, 8... seconds
+OTP_STATIC_THROTTLE_FACTOR = 2 
