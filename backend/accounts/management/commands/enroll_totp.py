@@ -24,7 +24,7 @@ class Command(BaseCommand):
 
         device = TOTPDevice.objects.create(user=user, name=options["name"], confirmed=False)  # not trusted yet
         self.stdout.write(f"Setup key (type into the app, time-based): {b32encode(device.bin_key).decode()}")
-        code = input("6-digit code shown by the app: ").strip()      # proves the phone really has the key
+        code = input("6-digit code shown by the app: ").replace(" ", "")  # remove any spaces     # proves the phone really has the key
         if not device.verify_token(code):
             device.delete()                                          # don't leave half-set-up devices behind
             raise CommandError("Wrong code. Nothing was saved; run the command again.")
