@@ -1,7 +1,11 @@
+import uuid
+
 from django.db import IntegrityError, transaction
 from django.db.models.functions import Lower
+from django.utils import timezone
 
-from .models import Product, ProductPackage
+from customers.models import CustomerProfile
+from .models import CustomerProduct, Product, ProductPackage, StockTransaction
 
 
 class ProductRuleError(Exception):
@@ -51,3 +55,104 @@ def update_product(product, **changes):
             setattr(product, field, value)
         product.save()                                   # updated_at refreshes automatically
     return product
+
+
+# --------------------------------------------------
+# ASSIGNING A PRODUCT TO A CUSTOMER
+# --------------------------------------------------
+
+def assign_product(customer_id, product_id, staff_user, low_stock_threshold_days=None):
+    with transaction.atomic():
+        # Lock the customer's row so two simultaneous assignments of the same product serialise
+        profile = CustomerProfile.objects.select_for_update().filter(pk=customer_id).first()
+        if profile is None:
+            raise ProductRuleError("Customer not found.")
+        if profile.approval_status != CustomerProfile.ApprovalStatus.APPROVED:
+            raise ProductRuleError("Products can only be assigned to approved customers.")
+        product = Product.objects.filter(pk=product_id).first()
+        if product is None:
+            raise ProductRuleError("Product not found.")
+        if not product.is_active:
+            raise ProductRuleError("This product has been retired and cannot be assigned.")
+        already = CustomerProduct.objects.filter(customer=profile, product=product).exclude(
+            status=CustomerProduct.Status.COMPLETED
+        ).exists()
+        if already:
+            raise ProductRuleError("This customer already has this product.")   # friendly version of the DB constraint
+        extra = {}
+        if low_stock_threshold_days is not None:
+            extra["low_stock_threshold_days"] = low_stock_threshold_days        # otherwise the model default (4)
+        return CustomerProduct.objects.create(customer=profile, product=product, assigned_by=staff_user, **extra)
+
+
+# --------------------------------------------------
+# RECORDING A PURCHASE (a new package + its ledger row)
+# --------------------------------------------------
+
+def record_purchase(customer_product_id, units_per_package, purchase_date, staff_user,
+                    package_count=1, idempotency_key=None):
+    """
+    Records a purchase of package_count packages, each holding units_per_package
+    consumption units. Every package gets its own PURCHASE ledger row, all in one
+    transaction (all or nothing). Returns (packages, created). If the same
+    idempotency_key was already used, nothing new is written and the earlier
+    packages are returned.
+    """
+    # One ledger row per package, but the database allows each key only once,
+    # so row number i gets its own key derived from the request's key: same request, same keys.
+    keys = [uuid.uuid5(idempotency_key, str(i)) if idempotency_key else None for i in range(package_count)]
+
+    with transaction.atomic():
+        assignment = (
+            CustomerProduct.objects.select_for_update()          # lock: no purchase can race a status change
+            .select_related("product")
+            .filter(pk=customer_product_id)
+            .first()
+        )
+        if assignment is None:
+            raise ProductRuleError("Customer product not found.")
+
+        if idempotency_key is not None:
+            earlier = StockTransaction.objects.filter(idempotency_key__in=keys).select_related("package")
+            if earlier.exists():                                 # a double click or a retry
+                rows = list(earlier)
+                same = (
+                    len(rows) == package_count
+                    and all(r.package.customer_product_id == assignment.pk and r.quantity == units_per_package for r in rows)
+                )
+                if not same:
+                    raise ProductRuleError("That request key was already used for a different purchase.")
+                return sorted((r.package for r in rows), key=lambda p: p.created_at), False
+
+        if assignment.status == CustomerProduct.Status.COMPLETED:
+            raise ProductRuleError("This product course is completed. Assign the product again to start a new one.")
+        if purchase_date > timezone.localdate():
+            raise ProductRuleError("The purchase date cannot be in the future.")
+
+        packages = []
+        for key in keys:
+            package = ProductPackage.objects.create(
+                customer_product=assignment,
+                packaging_unit=assignment.product.packaging_unit,   # snapshot, so later catalogue edits can't change history
+                consumption_unit=assignment.product.consumption_unit,
+                original_quantity=units_per_package,
+                remaining_quantity=units_per_package,               # a new package is full
+                purchase_date=purchase_date,
+                recorded_by=staff_user,                             # status defaults to UNOPENED, which the constraint requires
+            )
+            StockTransaction.objects.create(
+                package=package,
+                transaction_type=StockTransaction.TransactionType.PURCHASE,
+                quantity=units_per_package,                         # positive: stock added
+                created_by=staff_user,
+                idempotency_key=key,
+            )
+            packages.append(package)
+    return packages, True
+
+
+def stock_in_hand(assignment):
+    """Total of what is left across this customer's packages of the product, in consumption units."""
+    from django.db.models import Sum
+    total = assignment.packages.aggregate(total=Sum("remaining_quantity"))["total"]
+    return total or 0
