@@ -1,8 +1,10 @@
+from datetime import datetime, timedelta
+
 from django.db import transaction
 from django.utils import timezone
 
-from inventory.models import CustomerProduct
-from .models import ConsumptionSchedule
+from inventory.models import CustomerProduct, ProductPackage, StockTransaction
+from .models import ConsumptionSchedule, DoseLog, DoseLogHistory
 
 
 class ScheduleRuleError(Exception):
@@ -80,3 +82,150 @@ def delete_schedule(schedule_id):
         if schedule.dose_logs.exists():
             raise ScheduleRuleError("This schedule has dose records, so it can only be ended, not deleted.")
         schedule.delete()
+
+
+# --------------------------------------------------
+# REPORTING A DOSE
+# --------------------------------------------------
+
+class DoseRuleError(Exception):
+    """A dose report is not allowed; the message says why. Becomes a 409."""
+
+
+class DoseNotFound(Exception):
+    """The schedule does not exist or is not this customer's. Becomes a 404 (we never confirm other people's ids)."""
+
+
+REPORT_WINDOW_DAYS = 1      # a customer may report today and 1 day back: "the last 2 days including today"
+
+
+def _fifo_deduct(dose, assignment, user):
+    """Takes dose.quantity from the oldest packages first. Returns the amount that stock could NOT cover."""
+    need = dose.quantity
+    packages = (
+        ProductPackage.objects.select_for_update()                     # lock the packages we are about to change
+        .filter(customer_product=assignment, remaining_quantity__gt=0)
+        .order_by("purchase_date", "created_at", "id")                 # oldest purchase first; id breaks exact ties
+    )
+    for package in packages:
+        if need <= 0:
+            break
+        take = min(package.remaining_quantity, need)                   # all of this package, or just what is still needed
+        StockTransaction.objects.create(                               # the ledger row: negative means stock removed
+            package=package, dose_log=dose, transaction_type=StockTransaction.TransactionType.CONSUMPTION,
+            quantity=-take, created_by=user,
+        )
+        package.remaining_quantity -= take                             # keep the cached balance in step, same transaction
+        package.status = (
+            ProductPackage.Status.EMPTY if package.remaining_quantity == 0 else ProductPackage.Status.OPENED
+        )
+        package.save(update_fields=["remaining_quantity", "status", "updated_at"])
+        need -= take
+    return need                                                        # more than 0 means a shortfall
+
+
+def _reverse_consumption(dose, user):
+    """Cancels this dose's earlier deductions by adding mirror-image rows. Nothing old is edited."""
+    rows = (
+        StockTransaction.objects.select_for_update(of=("self",))
+        .filter(dose_log=dose, transaction_type=StockTransaction.TransactionType.CONSUMPTION, reversed_by__isnull=True)
+        .order_by("created_at", "id")
+    )
+    for row in rows:
+        package = ProductPackage.objects.select_for_update().get(pk=row.package_id)
+        give_back = -row.quantity                                      # the consumption was negative; reversal is positive
+        StockTransaction.objects.create(
+            package=package, dose_log=dose, transaction_type=StockTransaction.TransactionType.REVERSAL,
+            quantity=give_back, reversal_of=row, created_by=user, reason="Dose report changed",
+        )
+        package.remaining_quantity += give_back
+        package.status = (
+            ProductPackage.Status.OPENED if package.remaining_quantity > 0 else ProductPackage.Status.EMPTY
+        )
+        package.save(update_fields=["remaining_quantity", "status", "updated_at"])
+
+
+def set_dose_status(schedule_id, consumption_date, new_status, user, source, reason="", customer_profile=None):
+    """
+    The one function behind every dose report and correction.
+    source is "CUSTOMER" or "STAFF". Returns (dose_log, changed).
+    """
+    today = timezone.localdate()
+    by_customer = source == DoseLogHistory.Source.CUSTOMER
+
+    first_look = ConsumptionSchedule.objects.filter(pk=schedule_id).select_related("customer_product").first()
+    if first_look is None or (by_customer and first_look.customer_product.customer_id != customer_profile.pk):
+        raise DoseNotFound()                                           # same answer for "missing" and "not yours"
+
+    with transaction.atomic():
+        # Same lock order everywhere (product row, then schedule, then packages), so nothing can deadlock
+        assignment = CustomerProduct.objects.select_for_update().select_related("product").get(pk=first_look.customer_product_id)
+        schedule = ConsumptionSchedule.objects.select_for_update().get(pk=schedule_id)
+
+        if consumption_date > today:
+            raise DoseRuleError("A dose cannot be reported before its day.")
+        if by_customer:
+            if consumption_date < today - timedelta(days=REPORT_WINDOW_DAYS):
+                raise DoseRuleError("You can only report today's or yesterday's doses. Please ask the staff to correct older ones.")
+            if assignment.status != CustomerProduct.Status.ACTIVE:
+                raise DoseRuleError("This product is not active right now.")
+        if consumption_date < schedule.effective_from or (
+            schedule.effective_until is not None and consumption_date > schedule.effective_until
+        ):
+            raise DoseRuleError("No dose was scheduled on that day.")
+
+        dose, _ = DoseLog.objects.get_or_create(                       # the row appears the first time anyone reports it
+            schedule=schedule, consumption_date=consumption_date,
+            defaults={"quantity": schedule.quantity_per_dose, "unit": assignment.product.consumption_unit},   # snapshots
+        )
+        if dose.status == new_status:
+            return dose, False                                         # repeat of the same report: nothing to do
+        if by_customer and dose.verified_at is not None:
+            raise DoseRuleError("Staff have already verified this dose. Please ask them to correct it.")
+
+        old_status = dose.status
+        now = timezone.now()
+        if old_status == DoseLog.Status.CONSUMED:                      # leaving CONSUMED gives the stock back
+            _reverse_consumption(dose, user)
+            dose.shortfall_quantity = 0
+            dose.consumed_at = None
+        if new_status == DoseLog.Status.CONSUMED:                      # entering CONSUMED takes stock out
+            dose.shortfall_quantity = _fifo_deduct(dose, assignment, user)
+            scheduled_at = timezone.make_aware(datetime.combine(consumption_date, schedule.scheduled_time))
+            dose.consumed_at = min(now, scheduled_at)                  # best estimate; never in the future
+
+        dose.status = new_status
+        dose.first_reported_at = dose.first_reported_at or now
+        dose.last_reported_at = now
+        dose.verified_by = None                                        # a changed dose is no longer what staff verified
+        dose.verified_at = None
+        dose.save()
+
+        DoseLogHistory.objects.create(
+            dose_log=dose,
+            action=DoseLogHistory.Action.REPORT if old_status == DoseLog.Status.PENDING else DoseLogHistory.Action.CORRECT,
+            old_status=old_status, new_status=new_status, source=source, changed_by=user, reason=reason,
+        )
+    return dose, True
+
+
+def customer_dose_list(profile):
+    """Every dose a customer may still report: today and yesterday, from their active products' schedules."""
+    today = timezone.localdate()
+    days = [today, today - timedelta(days=REPORT_WINDOW_DAYS)]
+    schedules = list(
+        ConsumptionSchedule.objects.filter(
+            customer_product__customer=profile, customer_product__status=CustomerProduct.Status.ACTIVE,
+        ).select_related("customer_product__product")
+    )
+    logs = {
+        (d.schedule_id, d.consumption_date): d
+        for d in DoseLog.objects.filter(schedule__in=schedules, consumption_date__in=days)
+    }
+    rows = []
+    for day in days:
+        for schedule in sorted(schedules, key=lambda s: s.scheduled_time):
+            covers = schedule.effective_from <= day and (schedule.effective_until is None or schedule.effective_until >= day)
+            if covers:
+                rows.append((schedule, day, logs.get((schedule.pk, day))))   # None means nothing reported yet (PENDING)
+    return rows
