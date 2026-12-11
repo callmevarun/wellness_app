@@ -102,6 +102,12 @@ class CustomerProduct(models.Model):
         default=4
     )
 
+    # NEW: how many people at home share this product. It is the default
+    # number for every dose report; each dose stores its own count too.
+    people_sharing = models.PositiveSmallIntegerField(
+        default=1
+    )
+
     class Meta:
         constraints = [
             # CHANGED (was unique on customer+product for all rows): only one
@@ -115,6 +121,11 @@ class CustomerProduct(models.Model):
             models.CheckConstraint(
                 condition=Q(low_stock_threshold_days__gt=0),
                 name="low_stock_threshold_positive"
+            ),
+            # NEW: between 1 and 10 people
+            models.CheckConstraint(
+                condition=Q(people_sharing__gte=1) & Q(people_sharing__lte=10),
+                name="people_sharing_in_range"
             ),
             # NEW: ended_at is set if and only if the assignment is COMPLETED
             models.CheckConstraint(

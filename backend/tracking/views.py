@@ -77,6 +77,7 @@ class MyDosesView(APIView):
             dose, changed = services.set_dose_status(
                 data["schedule_id"], data["consumption_date"], data["status"], request.user,
                 DoseLogHistory.Source.CUSTOMER, customer_profile=request.user.customer_profile,
+                people_count=data.get("people_count"),
             )
         except services.DoseNotFound:
             return Response({"detail": "Not found."}, status=404)
@@ -95,7 +96,7 @@ class StaffDoseCorrectView(APIView):
         try:
             dose, _ = services.set_dose_status(
                 data["schedule_id"], data["consumption_date"], data["status"], request.user,
-                DoseLogHistory.Source.STAFF, reason=data["reason"],
+                DoseLogHistory.Source.STAFF, reason=data["reason"], people_count=data.get("people_count"),
             )
         except services.DoseNotFound:
             return Response({"detail": "Not found."}, status=404)

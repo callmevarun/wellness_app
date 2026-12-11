@@ -12,6 +12,10 @@ class ProductRuleError(Exception):
     """A product change is not allowed; the message says why."""
 
 
+class ProductNotFound(Exception):
+    """Missing, or not this customer's (we never confirm other people's ids). Becomes a 404."""
+
+
 def _name_taken(name, brand, exclude_pk=None):
     # Same test as the database constraint (case-insensitive), done first so we can give a friendly message
     matches = Product.objects.annotate(n=Lower("name"), b=Lower("brand")).filter(n=name.lower(), b=brand.lower())
@@ -61,7 +65,7 @@ def update_product(product, **changes):
 # ASSIGNING A PRODUCT TO A CUSTOMER
 # --------------------------------------------------
 
-def assign_product(customer_id, product_id, staff_user, low_stock_threshold_days=None):
+def assign_product(customer_id, product_id, staff_user, low_stock_threshold_days=None, people_sharing=None):
     with transaction.atomic():
         # Lock the customer's row so two simultaneous assignments of the same product serialise
         profile = CustomerProfile.objects.select_for_update().filter(pk=customer_id).first()
@@ -82,6 +86,8 @@ def assign_product(customer_id, product_id, staff_user, low_stock_threshold_days
         extra = {}
         if low_stock_threshold_days is not None:
             extra["low_stock_threshold_days"] = low_stock_threshold_days        # otherwise the model default (4)
+        if people_sharing is not None:
+            extra["people_sharing"] = people_sharing                            # otherwise the model default (1)
         return CustomerProduct.objects.create(customer=profile, product=product, assigned_by=staff_user, **extra)
 
 
@@ -156,3 +162,20 @@ def stock_in_hand(assignment):
     from django.db.models import Sum
     total = assignment.packages.aggregate(total=Sum("remaining_quantity"))["total"]
     return total or 0
+
+
+def set_people_sharing(customer_product_id, people, customer_profile=None):
+    """
+    Changes the default number of people sharing a product. Past doses keep the
+    count they were reported with. Pass customer_profile when a customer is
+    asking, so they can only touch their own products.
+    """
+    with transaction.atomic():
+        assignment = CustomerProduct.objects.select_for_update().filter(pk=customer_product_id).first()
+        if assignment is None or (customer_profile is not None and assignment.customer_id != customer_profile.pk):
+            raise ProductNotFound()                                  # same answer for "missing" and "not yours"
+        if assignment.status == CustomerProduct.Status.COMPLETED:
+            raise ProductRuleError("This product course is completed.")
+        assignment.people_sharing = people
+        assignment.save(update_fields=["people_sharing"])
+    return assignment

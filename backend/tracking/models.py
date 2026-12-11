@@ -190,10 +190,16 @@ class DoseLog(models.Model):
 
     consumption_date = models.DateField()
 
-    # Snapshot: preserves the original scheduled quantity.
+    # CHANGED: the TOTAL to take from stock for this dose
+    # (scheduled amount per person x people_count).
     quantity = models.DecimalField(
         max_digits=10,
         decimal_places=2
+    )
+
+    # NEW: how many people took this dose from the shared kit
+    people_count = models.PositiveSmallIntegerField(
+        default=1
     )
 
     # Snapshot: preserves the original measurement unit.
@@ -253,6 +259,11 @@ class DoseLog(models.Model):
             models.CheckConstraint(
                 condition=Q(quantity__gt=0),
                 name="dose_quantity_positive"
+            ),
+            # NEW: between 1 and 10 people
+            models.CheckConstraint(
+                condition=Q(people_count__gte=1) & Q(people_count__lte=10),
+                name="dose_people_count_in_range"
             ),
             models.CheckConstraint(
                 condition=(

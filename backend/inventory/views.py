@@ -5,10 +5,11 @@ from rest_framework.views import APIView
 from accounts.permissions import IsStaffRole
 from . import services
 from customers.models import CustomerProfile
+from tracking.permissions import IsApprovedCustomer
 from .models import CustomerProduct, Product
 from .serializers import (
     AssignProductSerializer, ProductCreateSerializer, ProductUpdateSerializer, PurchaseSerializer,
-    assignment_payload, package_payload, product_payload,
+    SharingSerializer, assignment_payload, package_payload, product_payload, stock_card_payload,
 )
 
 
@@ -66,7 +67,8 @@ class CustomerProductsView(APIView):
         data = serializer.validated_data
         try:
             assignment = services.assign_product(
-                customer_id, data["product_id"], request.user, data.get("low_stock_threshold_days"),
+                customer_id, data["product_id"], request.user,
+                data.get("low_stock_threshold_days"), data.get("people_sharing"),
             )
         except services.ProductRuleError as exc:
             return Response({"detail": str(exc)}, status=409)
@@ -88,3 +90,48 @@ class PurchaseView(APIView):
         except services.ProductRuleError as exc:
             return Response({"detail": str(exc)}, status=409)
         return Response([package_payload(p) for p in packages], status=201 if created else 200)   # 200: a repeat, nothing new written
+
+
+class StaffSharingView(APIView):
+    permission_classes = [IsStaffRole]
+
+    def patch(self, request, pk):
+        serializer = SharingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            assignment = services.set_people_sharing(pk, serializer.validated_data["people_sharing"])
+        except services.ProductNotFound:
+            return Response({"detail": "Not found."}, status=404)
+        except services.ProductRuleError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return Response(assignment_payload(assignment))
+
+
+class MySharingView(APIView):
+    permission_classes = [IsApprovedCustomer]
+
+    def patch(self, request, pk):
+        serializer = SharingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            assignment = services.set_people_sharing(
+                pk, serializer.validated_data["people_sharing"], customer_profile=request.user.customer_profile,
+            )
+        except services.ProductNotFound:
+            return Response({"detail": "Not found."}, status=404)
+        except services.ProductRuleError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return Response({"people_sharing": assignment.people_sharing})
+
+
+class MyStockView(APIView):
+    permission_classes = [IsApprovedCustomer]
+
+    def get(self, request):
+        rows = (
+            CustomerProduct.objects.filter(customer=request.user.customer_profile)
+            .exclude(status=CustomerProduct.Status.COMPLETED)
+            .select_related("product")
+            .order_by("product__name")
+        )
+        return Response([stock_card_payload(a) for a in rows])

@@ -38,6 +38,7 @@ class DoseReportSerializer(serializers.Serializer):
     schedule_id = serializers.UUIDField()
     consumption_date = serializers.DateField()
     status = serializers.ChoiceField(choices=REPORTABLE)
+    people_count = serializers.IntegerField(required=False, min_value=1, max_value=10)   # omit to use the default
 
 
 class DoseCorrectSerializer(DoseReportSerializer):
@@ -50,7 +51,10 @@ def customer_dose_payload(schedule, day, dose):
         "product": schedule.customer_product.product.name,
         "time_slot": schedule.time_slot,
         "scheduled_time": schedule.scheduled_time.strftime("%H:%M"),
-        "quantity": str(schedule.quantity_per_dose),
+        "quantity": str(schedule.quantity_per_dose),               # per person
+        "people_sharing": schedule.customer_product.people_sharing,  # the default
+        "people_count": dose.people_count if dose else schedule.customer_product.people_sharing,
+        "total_quantity": str(schedule.quantity_per_dose * (dose.people_count if dose else schedule.customer_product.people_sharing)),
         "unit": schedule.customer_product.product.consumption_unit,
         "consumption_date": day,
         "status": dose.status if dose else "PENDING",
@@ -64,7 +68,8 @@ def staff_dose_payload(dose):
         "product": dose.schedule.customer_product.product.name,
         "consumption_date": dose.consumption_date,
         "status": dose.status,
-        "quantity": str(dose.quantity),
+        "quantity": str(dose.quantity),                            # the total taken from stock
+        "people_count": dose.people_count,
         "unit": dose.unit,
         "shortfall_quantity": str(dose.shortfall_quantity),          # staff only: the customer never sees this
         "consumed_at": dose.consumed_at,

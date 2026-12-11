@@ -39,6 +39,7 @@ def product_payload(product):
 class AssignProductSerializer(serializers.Serializer):
     product_id = serializers.UUIDField()
     low_stock_threshold_days = serializers.IntegerField(required=False, min_value=1, max_value=60)
+    people_sharing = serializers.IntegerField(required=False, min_value=1, max_value=10)    # how many share the kit
 
 
 class PurchaseSerializer(serializers.Serializer):
@@ -72,7 +73,40 @@ def assignment_payload(assignment, with_packages=False):
         "assigned_at": assignment.assigned_at,
         "low_stock_threshold_days": assignment.low_stock_threshold_days,
         "stock_in_hand": str(stock_in_hand(assignment)),
+        "people_sharing": assignment.people_sharing,
     }
     if with_packages:
         data["packages"] = [package_payload(p) for p in assignment.packages.order_by("purchase_date", "created_at")]
     return data
+
+
+class SharingSerializer(serializers.Serializer):
+    people_sharing = serializers.IntegerField(min_value=1, max_value=10)
+
+
+# The database says UNOPENED/OPENED; the customer sees plainer words
+STATE_LABELS = {"UNOPENED": "CLOSED", "OPENED": "OPEN"}
+
+
+def stock_card_payload(assignment):
+    """One product on the customer's stock screen: sealed and open packages, oldest first, empty ones hidden."""
+    packages = [p for p in assignment.packages.order_by("purchase_date", "created_at") if p.remaining_quantity > 0]
+    return {
+        "customer_product": str(assignment.pk),
+        "product": assignment.product.name,
+        "consumption_unit": assignment.product.consumption_unit,
+        "packaging_unit": assignment.product.packaging_unit,
+        "people_sharing": assignment.people_sharing,
+        "total_remaining": str(sum((p.remaining_quantity for p in packages), 0)),
+        "closed_count": sum(1 for p in packages if p.status == "UNOPENED"),
+        "open_count": sum(1 for p in packages if p.status == "OPENED"),
+        "packages": [
+            {
+                "state": STATE_LABELS[p.status],
+                "remaining_quantity": str(p.remaining_quantity),
+                "original_quantity": str(p.original_quantity),
+                "purchase_date": p.purchase_date,
+            }
+            for p in packages
+        ],
+    }

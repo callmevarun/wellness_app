@@ -145,10 +145,13 @@ def _reverse_consumption(dose, user):
         package.save(update_fields=["remaining_quantity", "status", "updated_at"])
 
 
-def set_dose_status(schedule_id, consumption_date, new_status, user, source, reason="", customer_profile=None):
+def set_dose_status(schedule_id, consumption_date, new_status, user, source, reason="", customer_profile=None,
+                    people_count=None):
     """
     The one function behind every dose report and correction.
     source is "CUSTOMER" or "STAFF". Returns (dose_log, changed).
+    people_count is how many people took this dose from the shared kit; None means
+    "use the product's default" when a count is needed, and "no change" otherwise.
     """
     today = timezone.localdate()
     by_customer = source == DoseLogHistory.Source.CUSTOMER
@@ -174,22 +177,30 @@ def set_dose_status(schedule_id, consumption_date, new_status, user, source, rea
         ):
             raise DoseRuleError("No dose was scheduled on that day.")
 
+        per_person = schedule.quantity_per_dose
+        people = people_count if people_count is not None else assignment.people_sharing   # who shared it, this time
         dose, _ = DoseLog.objects.get_or_create(                       # the row appears the first time anyone reports it
             schedule=schedule, consumption_date=consumption_date,
-            defaults={"quantity": schedule.quantity_per_dose, "unit": assignment.product.consumption_unit},   # snapshots
+            defaults={"quantity": per_person * people, "people_count": people, "unit": assignment.product.consumption_unit},
         )
-        if dose.status == new_status:
+        if dose.status == new_status and (
+            new_status != DoseLog.Status.CONSUMED or people_count is None or people_count == dose.people_count
+        ):
             return dose, False                                         # repeat of the same report: nothing to do
         if by_customer and dose.verified_at is not None:
             raise DoseRuleError("Staff have already verified this dose. Please ask them to correct it.")
 
         old_status = dose.status
+        if old_status == new_status and not reason:                    # CONSUMED again, only the head-count changed
+            reason = f"People count changed from {dose.people_count} to {people}."
         now = timezone.now()
         if old_status == DoseLog.Status.CONSUMED:                      # leaving CONSUMED gives the stock back
             _reverse_consumption(dose, user)
             dose.shortfall_quantity = 0
             dose.consumed_at = None
         if new_status == DoseLog.Status.CONSUMED:                      # entering CONSUMED takes stock out
+            dose.people_count = people
+            dose.quantity = per_person * people                        # the total to take: each person's amount x people
             dose.shortfall_quantity = _fifo_deduct(dose, assignment, user)
             scheduled_at = timezone.make_aware(datetime.combine(consumption_date, schedule.scheduled_time))
             dose.consumed_at = min(now, scheduled_at)                  # best estimate; never in the future
