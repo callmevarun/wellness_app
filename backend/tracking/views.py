@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from accounts.permissions import IsStaffRole
 from customers.models import CustomerProfile, WellnessGoal
 from inventory.models import CustomerProduct
+from . import profile as profile_page
 from . import services
 from .models import ConsumptionSchedule, DoseLog, DoseLogHistory, WeightRecord
 from .permissions import IsApprovedCustomer
@@ -207,3 +208,11 @@ class MyWeightsView(APIView):
             "summary": weight_summary_payload(services.weight_summary(profile)),
             "records": [weight_payload(r) for r in records],                       # real history only, no correction trail
         })
+
+
+class CustomerProfileView(APIView):
+    permission_classes = [IsStaffRole]
+
+    def get(self, request, customer_id):
+        profile = get_object_or_404(CustomerProfile.objects.select_related("user"), pk=customer_id)
+        return Response(profile_page.build_profile(profile))
