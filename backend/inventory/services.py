@@ -1,6 +1,7 @@
 import uuid
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -181,3 +182,75 @@ def set_people_sharing(customer_product_id, people, customer_profile=None):
         assignment.people_sharing = people
         assignment.save(update_fields=["people_sharing"])
     return assignment
+
+
+# --------------------------------------------------
+# STOCK CORRECTIONS (an ADJUSTMENT row in the ledger, never an edit)
+# --------------------------------------------------
+
+def adjust_package(package_id, new_remaining, reason, staff_user):
+    """
+    Sets what is really left in a package after staff count it. The difference goes in the ledger as an
+    ADJUSTMENT with a reason. Returns (package, changed); asking for the balance it already has changes nothing.
+    """
+    first_look = ProductPackage.objects.filter(pk=package_id).first()
+    if first_look is None:
+        raise ProductNotFound()
+    with transaction.atomic():
+        # Same lock order as dose reports (the product row first, then the package), so they cannot deadlock
+        assignment = CustomerProduct.objects.select_for_update().get(pk=first_look.customer_product_id)
+        package = ProductPackage.objects.select_for_update().get(pk=package_id)
+        if new_remaining > package.original_quantity:
+            raise ProductRuleError(
+                f"A package cannot hold more than it started with ({package.original_quantity}). "
+                "If the customer bought more, record a purchase instead."
+            )
+        change = new_remaining - package.remaining_quantity
+        if change == 0:
+            return package, False
+        StockTransaction.objects.create(
+            package=package, transaction_type=StockTransaction.TransactionType.ADJUSTMENT,
+            quantity=change, created_by=staff_user, reason=reason,         # positive adds, negative removes
+        )
+        package.remaining_quantity = new_remaining
+        if new_remaining == 0:
+            package.status = ProductPackage.Status.EMPTY
+        elif not (package.status == ProductPackage.Status.UNOPENED and new_remaining == package.original_quantity):
+            package.status = ProductPackage.Status.OPENED                   # anything used or restored counts as opened
+        package.save(update_fields=["remaining_quantity", "status", "updated_at"])
+        alerts.check_customer_product(assignment.pk)                       # a lower balance may now need an alert
+    return package, True
+
+
+# --------------------------------------------------
+# PAUSING, RESUMING AND COMPLETING A PRODUCT
+# --------------------------------------------------
+
+ALLOWED_STATUS_MOVES = {
+    CustomerProduct.Status.ACTIVE: {CustomerProduct.Status.PAUSED, CustomerProduct.Status.COMPLETED},
+    CustomerProduct.Status.PAUSED: {CustomerProduct.Status.ACTIVE, CustomerProduct.Status.COMPLETED},
+    CustomerProduct.Status.COMPLETED: set(),                               # finished for good: assign it again for a new course
+}
+
+
+def change_product_status(customer_product_id, new_status):
+    """Returns (assignment, changed). Asking for the status it already has changes nothing."""
+    today = timezone.localdate()
+    with transaction.atomic():
+        assignment = CustomerProduct.objects.select_for_update().select_related("product").filter(pk=customer_product_id).first()
+        if assignment is None:
+            raise ProductNotFound()
+        if assignment.status == new_status:
+            return assignment, False
+        if new_status not in ALLOWED_STATUS_MOVES[assignment.status]:
+            raise ProductRuleError("A completed product cannot be changed. Assign it again to start a new course.")
+        if new_status == CustomerProduct.Status.COMPLETED:
+            assignment.ended_at = timezone.now()
+            # Nothing is expected after the course ends: stop running schedules today, drop ones that never started
+            assignment.schedules.filter(effective_from__gt=today).delete()
+            assignment.schedules.filter(effective_from__lte=today).filter(
+                Q(effective_until__isnull=True) | Q(effective_until__gt=today)
+            ).update(effective_until=today)
+        assignment.status = new_status
+        assignment.save(update_fields=["status", "ended_at"])
+    return assignment, True

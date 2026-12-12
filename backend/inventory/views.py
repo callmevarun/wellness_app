@@ -9,7 +9,8 @@ from tracking.permissions import IsApprovedCustomer
 from .models import CustomerProduct, Product
 from .serializers import (
     AssignProductSerializer, ProductCreateSerializer, ProductUpdateSerializer, PurchaseSerializer,
-    SharingSerializer, assignment_payload, package_payload, product_payload, stock_card_payload,
+    AdjustSerializer, ProductStatusSerializer, SharingSerializer, assignment_payload, package_payload,
+    product_payload, stock_card_payload,
 )
 
 
@@ -135,3 +136,35 @@ class MyStockView(APIView):
             .order_by("product__name")
         )
         return Response([stock_card_payload(a) for a in rows])
+
+
+class AdjustPackageView(APIView):
+    permission_classes = [IsStaffRole]
+
+    def post(self, request, pk):
+        serializer = AdjustSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            package, changed = services.adjust_package(pk, data["remaining_quantity"], data["reason"], request.user)
+        except services.ProductNotFound:
+            return Response({"detail": "Not found."}, status=404)
+        except services.ProductRuleError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        stock = services.stock_in_hand(CustomerProduct.objects.get(pk=package.customer_product_id))
+        return Response({"package": package_payload(package), "changed": changed, "stock_in_hand": str(stock)})
+
+
+class ProductStatusView(APIView):
+    permission_classes = [IsStaffRole]
+
+    def post(self, request, pk):
+        serializer = ProductStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            assignment, changed = services.change_product_status(pk, serializer.validated_data["status"])
+        except services.ProductNotFound:
+            return Response({"detail": "Not found."}, status=404)
+        except services.ProductRuleError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return Response({**assignment_payload(assignment, with_packages=True), "changed": changed})

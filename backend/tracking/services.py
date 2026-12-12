@@ -136,6 +136,12 @@ def _reverse_consumption(dose, user):
     for row in rows:
         package = ProductPackage.objects.select_for_update().get(pk=row.package_id)
         give_back = -row.quantity                                      # the consumption was negative; reversal is positive
+        if package.remaining_quantity + give_back > package.original_quantity:
+            # Possible after a staff correction raised the balance: refuse clearly instead of crashing on the database rule
+            raise DoseRuleError(
+                "This change would put more in a package than it started with. "
+                "Ask the staff to correct the package balance first."
+            )
         StockTransaction.objects.create(
             package=package, dose_log=dose, transaction_type=StockTransaction.TransactionType.REVERSAL,
             quantity=give_back, reversal_of=row, created_by=user, reason="Dose report changed",

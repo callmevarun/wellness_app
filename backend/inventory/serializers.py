@@ -110,3 +110,13 @@ def stock_card_payload(assignment):
             for p in packages
         ],
     }
+
+
+class AdjustSerializer(serializers.Serializer):
+    # What is really left after counting. Zero is allowed (the package is empty).
+    remaining_quantity = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0"))
+    reason = serializers.CharField(max_length=500)           # blank is rejected: every correction must explain itself
+
+
+class ProductStatusSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=[("ACTIVE", "Active"), ("PAUSED", "Paused"), ("COMPLETED", "Completed")])
