@@ -3,8 +3,9 @@ from datetime import datetime, timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from customers.models import CustomerProfile, WellnessGoal
 from inventory.models import CustomerProduct, ProductPackage, StockTransaction
-from .models import ConsumptionSchedule, DoseLog, DoseLogHistory
+from .models import ConsumptionSchedule, DoseLog, DoseLogHistory, WeightRecord
 
 
 class ScheduleRuleError(Exception):
@@ -240,3 +241,130 @@ def customer_dose_list(profile):
             if covers:
                 rows.append((schedule, day, logs.get((schedule.pk, day))))   # None means nothing reported yet (PENDING)
     return rows
+
+
+# --------------------------------------------------
+# WEIGHTS (append-only: a mistake is fixed by adding a correcting record)
+# --------------------------------------------------
+
+class WeightRuleError(Exception):
+    """A weight or goal change is not allowed; the message says why. Becomes a 409."""
+
+
+def _approved_profile(customer_id, lock=False):
+    query = CustomerProfile.objects.select_for_update() if lock else CustomerProfile.objects
+    profile = query.filter(pk=customer_id).first()
+    if profile is None:
+        raise WeightRuleError("Customer not found.")
+    if profile.approval_status != CustomerProfile.ApprovalStatus.APPROVED:
+        raise WeightRuleError("Weights and goals can only be recorded for approved customers.")
+    return profile
+
+
+def record_weight(customer_id, weight_kg, staff_user, recorded_at=None, notes=""):
+    now = timezone.now()
+    recorded_at = recorded_at or now.replace(second=0, microsecond=0)   # default: now, to the minute
+    if recorded_at > now:
+        raise WeightRuleError("A weight cannot be recorded for a time that has not happened yet.")
+    with transaction.atomic():
+        profile = _approved_profile(customer_id, lock=True)            # lock: two staff clicks on one customer take turns
+        duplicate = WeightRecord.objects.filter(
+            customer=profile, weight_kg=weight_kg, recorded_at=recorded_at, corrected_by__isnull=True,
+        ).exists()
+        if duplicate:                                                  # a double click: same weight, same minute
+            raise WeightRuleError("This weight was already recorded for that time.")
+        return WeightRecord.objects.create(
+            customer=profile, weight_kg=weight_kg, recorded_at=recorded_at, recorded_by=staff_user, notes=notes,
+        )
+
+
+def correct_weight(record_id, weight_kg, note, staff_user, recorded_at=None):
+    """Adds a new record that replaces a wrong one. The wrong one stays, marked as corrected."""
+    now = timezone.now()
+    with transaction.atomic():
+        original = WeightRecord.objects.select_for_update().filter(pk=record_id).first()
+        if original is None:
+            raise WeightRuleError("Weight record not found.")
+        if WeightRecord.objects.filter(corrects=original).exists():
+            raise WeightRuleError("This record was already corrected. Correct the newer record instead.")
+        when = recorded_at or original.recorded_at                     # a correction keeps the original time unless told
+        if when > now:
+            raise WeightRuleError("A weight cannot be recorded for a time that has not happened yet.")
+        return WeightRecord.objects.create(
+            customer_id=original.customer_id, weight_kg=weight_kg, recorded_at=when,
+            recorded_by=staff_user, corrects=original, notes=note,
+        )
+
+
+def effective_weights(profile):
+    """Records nobody has corrected, oldest first. This is the customer's real weight history."""
+    return WeightRecord.objects.filter(customer=profile, corrected_by__isnull=True).order_by("recorded_at", "created_at")
+
+
+def active_weight_goal(profile):
+    return WellnessGoal.objects.filter(customer=profile, status=WellnessGoal.Status.ACTIVE).exclude(
+        goal_type=WellnessGoal.GoalType.LIFESTYLE).first()
+
+
+def weight_summary(profile):
+    """Starting, current and target weight (the numbers mom wants on the profile page)."""
+    records = list(effective_weights(profile))
+    goal = active_weight_goal(profile)
+    first = records[0] if records else None
+    latest = records[-1] if records else None
+    starting = goal.start_weight if goal and goal.start_weight is not None else (first.weight_kg if first else None)
+    current = latest.weight_kg if latest else None
+    return {
+        "starting_weight": starting,
+        "current_weight": current,
+        "target_weight": goal.target_weight if goal else None,
+        "change_since_start": (current - starting) if current is not None and starting is not None else None,
+        "goal_type": goal.goal_type if goal else None,
+        "goal_start_date": goal.start_date if goal else None,
+        "goal_target_date": goal.target_date if goal else None,
+    }
+
+
+# --------------------------------------------------
+# GOALS
+# --------------------------------------------------
+
+def create_goal(customer_id, goal_type, staff_user, start_weight=None, target_weight=None,
+                start_date=None, target_date=None):
+    today = timezone.localdate()
+    start_date = start_date or today
+    if target_date is not None and target_date < start_date:
+        raise WeightRuleError("The target date cannot be before the start date.")
+    with transaction.atomic():
+        profile = _approved_profile(customer_id, lock=True)
+        weighted = goal_type != WellnessGoal.GoalType.LIFESTYLE        # lifestyle goals may have no weights at all
+        if weighted:
+            if target_weight is None:
+                raise WeightRuleError("A weight goal needs a target weight.")
+            if start_weight is None:                                   # default: the customer's latest real weight
+                latest = effective_weights(profile).last()
+                if latest is None:
+                    raise WeightRuleError("Record a weight first, or enter the starting weight.")
+                start_weight = latest.weight_kg
+            if goal_type == WellnessGoal.GoalType.WEIGHT_LOSS and not target_weight < start_weight:
+                raise WeightRuleError("A weight-loss target must be below the starting weight.")
+            if goal_type == WellnessGoal.GoalType.WEIGHT_GAIN and not target_weight > start_weight:
+                raise WeightRuleError("A weight-gain target must be above the starting weight.")
+            if active_weight_goal(profile) is not None:
+                raise WeightRuleError("This customer already has an active weight goal. Complete or cancel it first.")
+        return WellnessGoal.objects.create(
+            customer=profile, goal_type=goal_type, start_weight=start_weight, target_weight=target_weight,
+            start_date=start_date, target_date=target_date,
+        )
+
+
+def finish_goal(goal_id, new_status):
+    with transaction.atomic():
+        goal = WellnessGoal.objects.select_for_update().filter(pk=goal_id).first()
+        if goal is None:
+            raise WeightRuleError("Goal not found.")
+        if goal.status != WellnessGoal.Status.ACTIVE:
+            raise WeightRuleError("Only an active goal can be completed or cancelled.")
+        goal.status = new_status
+        goal.save(update_fields=["status", "updated_at"])
+        return goal

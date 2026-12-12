@@ -3,14 +3,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsStaffRole
-from customers.models import CustomerProfile
+from customers.models import CustomerProfile, WellnessGoal
 from inventory.models import CustomerProduct
 from . import services
-from .models import ConsumptionSchedule, DoseLog, DoseLogHistory
+from .models import ConsumptionSchedule, DoseLog, DoseLogHistory, WeightRecord
 from .permissions import IsApprovedCustomer
 from .serializers import (
-    DoseCorrectSerializer, DoseReportSerializer, ScheduleCreateSerializer, ScheduleEndSerializer,
-    customer_dose_payload, schedule_payload, staff_dose_payload,
+    DoseCorrectSerializer, DoseReportSerializer, GoalCreateSerializer, GoalStatusSerializer,
+    ScheduleCreateSerializer, ScheduleEndSerializer, WeightCorrectSerializer, WeightCreateSerializer,
+    customer_dose_payload, goal_payload, schedule_payload, staff_dose_payload, weight_payload,
+    weight_summary_payload,
 )
 
 
@@ -117,3 +119,91 @@ class CustomerDoseHistoryView(APIView):
             .order_by("-consumption_date", "-schedule__scheduled_time")[:200]    # a sensible ceiling for now
         )
         return Response([staff_dose_payload(d) for d in doses])
+
+
+class CustomerWeightsView(APIView):
+    permission_classes = [IsStaffRole]
+
+    def get(self, request, customer_id):
+        profile = get_object_or_404(CustomerProfile, pk=customer_id)
+        records = (
+            WeightRecord.objects.filter(customer=profile).select_related("corrected_by")   # one query, not one per row
+            .order_by("-recorded_at", "-created_at")
+        )
+        return Response({
+            "summary": weight_summary_payload(services.weight_summary(profile)),
+            "records": [weight_payload(r, staff_view=True) for r in records],      # every record, corrected ones flagged
+        })
+
+    def post(self, request, customer_id):
+        serializer = WeightCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            record = services.record_weight(
+                customer_id, data["weight_kg"], request.user, data.get("recorded_at"), data["notes"],
+            )
+        except services.WeightRuleError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return Response(weight_payload(record, staff_view=True), status=201)
+
+
+class WeightCorrectView(APIView):
+    permission_classes = [IsStaffRole]
+
+    def post(self, request, pk):
+        serializer = WeightCorrectSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            record = services.correct_weight(pk, data["weight_kg"], data["note"], request.user, data.get("recorded_at"))
+        except services.WeightRuleError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return Response(weight_payload(record, staff_view=True), status=201)
+
+
+class GoalListCreateView(APIView):
+    permission_classes = [IsStaffRole]
+
+    def get(self, request, customer_id):
+        get_object_or_404(CustomerProfile, pk=customer_id)
+        goals = WellnessGoal.objects.filter(customer_id=customer_id).order_by("-created_at")
+        return Response([goal_payload(g) for g in goals])
+
+    def post(self, request, customer_id):
+        serializer = GoalCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            goal = services.create_goal(
+                customer_id, data["goal_type"], request.user, data.get("start_weight"), data.get("target_weight"),
+                data.get("start_date"), data.get("target_date"),
+            )
+        except services.WeightRuleError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return Response(goal_payload(goal), status=201)
+
+
+class GoalStatusView(APIView):
+    permission_classes = [IsStaffRole]
+
+    def post(self, request, pk):
+        serializer = GoalStatusSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            goal = services.finish_goal(pk, serializer.validated_data["status"])
+        except services.WeightRuleError as exc:
+            return Response({"detail": str(exc)}, status=409)
+        return Response(goal_payload(goal))
+
+
+class MyWeightsView(APIView):
+    permission_classes = [IsApprovedCustomer]
+
+    def get(self, request):
+        profile = request.user.customer_profile
+        records = services.effective_weights(profile).order_by("-recorded_at", "-created_at")
+        return Response({
+            "summary": weight_summary_payload(services.weight_summary(profile)),
+            "records": [weight_payload(r) for r in records],                       # real history only, no correction trail
+        })

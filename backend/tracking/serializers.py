@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from customers.models import WellnessGoal
 from .models import ConsumptionSchedule
 
 
@@ -75,4 +76,71 @@ def staff_dose_payload(dose):
         "consumed_at": dose.consumed_at,
         "last_reported_at": dose.last_reported_at,
         "verified": dose.verified_at is not None,
+    }
+
+
+# The weight range matches the database rule, so a misplaced decimal is a clean 400
+def _weight_field(**extra):
+    return serializers.DecimalField(max_digits=6, decimal_places=2, min_value=Decimal("20"), max_value=Decimal("400"), **extra)
+
+
+class WeightCreateSerializer(serializers.Serializer):
+    weight_kg = _weight_field()
+    recorded_at = serializers.DateTimeField(required=False)         # defaults to now
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class WeightCorrectSerializer(serializers.Serializer):
+    weight_kg = _weight_field()
+    note = serializers.CharField(max_length=500)                     # a correction must explain itself
+    recorded_at = serializers.DateTimeField(required=False)
+
+
+class GoalCreateSerializer(serializers.Serializer):
+    goal_type = serializers.ChoiceField(choices=WellnessGoal.GoalType.choices)
+    start_weight = _weight_field(required=False)
+    target_weight = _weight_field(required=False)
+    start_date = serializers.DateField(required=False)
+    target_date = serializers.DateField(required=False)
+
+
+class GoalStatusSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=[("COMPLETED", "Completed"), ("CANCELLED", "Cancelled")])
+
+
+def _text(value):
+    return None if value is None else str(value)                     # decimals as strings keep exact in JSON
+
+
+def weight_summary_payload(summary):
+    return {
+        "starting_weight": _text(summary["starting_weight"]),
+        "current_weight": _text(summary["current_weight"]),
+        "target_weight": _text(summary["target_weight"]),
+        "change_since_start": _text(summary["change_since_start"]),
+        "goal_type": summary["goal_type"],
+        "goal_start_date": summary["goal_start_date"],
+        "goal_target_date": summary["goal_target_date"],
+    }
+
+
+def weight_payload(record, staff_view=False):
+    data = {"id": str(record.pk), "weight_kg": str(record.weight_kg), "recorded_at": record.recorded_at}
+    if staff_view:                                                   # customers do not see notes or the correction trail
+        data["notes"] = record.notes
+        data["corrects"] = str(record.corrects_id) if record.corrects_id else None
+        data["corrected"] = hasattr(record, "corrected_by")          # True once a newer record replaced this one
+        data["created_at"] = record.created_at
+    return data
+
+
+def goal_payload(goal):
+    return {
+        "id": str(goal.pk),
+        "goal_type": goal.goal_type,
+        "start_weight": _text(goal.start_weight),
+        "target_weight": _text(goal.target_weight),
+        "start_date": goal.start_date,
+        "target_date": goal.target_date,
+        "status": goal.status,
     }

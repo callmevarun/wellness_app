@@ -1,8 +1,9 @@
 from django.urls import path
 
 from .views import (
-    CustomerDoseHistoryView, MyDosesView, ScheduleDetailView, ScheduleEndView,
-    ScheduleListCreateView, StaffDoseCorrectView,
+    CustomerDoseHistoryView, CustomerWeightsView, GoalListCreateView, GoalStatusView, MyDosesView,
+    MyWeightsView, ScheduleDetailView, ScheduleEndView, ScheduleListCreateView, StaffDoseCorrectView,
+    WeightCorrectView,
 )
 
 urlpatterns = [
@@ -12,4 +13,9 @@ urlpatterns = [
     path("my/doses/", MyDosesView.as_view()),
     path("doses/correct/", StaffDoseCorrectView.as_view()),
     path("customers/<uuid:customer_id>/doses/", CustomerDoseHistoryView.as_view()),
+    path("customers/<uuid:customer_id>/weights/", CustomerWeightsView.as_view()),
+    path("weights/<uuid:pk>/correct/", WeightCorrectView.as_view()),
+    path("customers/<uuid:customer_id>/goals/", GoalListCreateView.as_view()),
+    path("goals/<uuid:pk>/status/", GoalStatusView.as_view()),
+    path("my/weights/", MyWeightsView.as_view()),
 ]
