@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from customers.models import CustomerProfile, WellnessGoal
 from inventory.models import CustomerProduct, ProductPackage, StockTransaction
+from . import alerts
 from .models import ConsumptionSchedule, DoseLog, DoseLogHistory, WeightRecord
 
 
@@ -218,6 +219,7 @@ def set_dose_status(schedule_id, consumption_date, new_status, user, source, rea
             action=DoseLogHistory.Action.REPORT if old_status == DoseLog.Status.PENDING else DoseLogHistory.Action.CORRECT,
             old_status=old_status, new_status=new_status, source=source, changed_by=user, reason=reason,
         )
+        alerts.check_customer_product(assignment.pk)   # stock may just have crossed the line; same transaction as the dose
     return dose, True
 
 

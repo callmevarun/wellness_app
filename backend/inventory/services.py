@@ -5,6 +5,7 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from customers.models import CustomerProfile
+from tracking import alerts
 from .models import CustomerProduct, Product, ProductPackage, StockTransaction
 
 
@@ -154,6 +155,7 @@ def record_purchase(customer_product_id, units_per_package, purchase_date, staff
                 idempotency_key=key,
             )
             packages.append(package)
+        alerts.check_customer_product(assignment.pk)   # a purchase that still leaves stock low may need an alert
     return packages, True
 
 
