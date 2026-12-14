@@ -1,0 +1,69 @@
+/* Layer 1: the palette. These are the only hex codes in the app. */
+:root {
+  --palette-green-bright: #78be20;
+  --palette-green-deep: #2f6b0f;
+  --palette-green-pressed: #265a0c;
+  --palette-green-tint: #f1f8e8;
+  --palette-teal: #0e6e7e;
+  --palette-teal-tint: #e6f4f6;
+  --palette-slate: #3e5568;
+  --palette-ink: #1f2933;
+  --palette-muted: #5b6b76;
+  --palette-cream: #faf8f2;
+  --palette-white: #ffffff;
+  --palette-line: #e4e0d4;
+  --palette-amber-tint: #faeeda;
+  --palette-amber-ink: #633806;
+  --palette-red: #c62828;
+  --palette-red-tint: #fcebeb;
+  --palette-red-ink: #791f1f;
+}
+
+/* Layer 2: roles. Screens and components use only these, never the palette directly,
+   so changing a colour later means changing one line here. */
+:root {
+  --color-bg: var(--palette-cream);
+  --color-surface: var(--palette-white);
+  --color-text: var(--palette-ink);
+  --color-text-muted: var(--palette-muted);
+  --color-heading: var(--palette-slate);
+  --color-border: var(--palette-line);
+
+  --color-primary: var(--palette-green-deep);
+  --color-primary-pressed: var(--palette-green-pressed);
+  --color-on-primary: var(--palette-white);
+  --color-highlight: var(--palette-green-bright);
+  --color-soft: var(--palette-green-tint);
+
+  --color-info: var(--palette-teal);
+  --color-info-soft: var(--palette-teal-tint);
+
+  --color-warn-soft: var(--palette-amber-tint);
+  --color-warn-text: var(--palette-amber-ink);
+  --color-danger: var(--palette-red);
+  --color-danger-soft: var(--palette-red-tint);
+  --color-danger-text: var(--palette-red-ink);
+}
+
+/* Layer 3: sizes */
+:root {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  --tap-size: 3rem; /* the smallest comfortable size for a thumb */
+}
