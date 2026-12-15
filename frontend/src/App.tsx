@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import ThemeToggle from './components/ThemeToggle.tsx'
 import Gate from './auth/Gate.tsx'
 import ForgotPassword from './pages/ForgotPassword.tsx'
 import Home from './pages/Home.tsx'
@@ -12,6 +13,8 @@ import VerifyEmail from './pages/VerifyEmail.tsx'
 
 export default function App() {
   return (
+    <>
+    <div className="page"><ThemeToggle /></div> {/* on every screen */}
     <Routes>
       <Route element={<Gate />}> {/* no path: it only guards the routes inside */}
         <Route path="/" element={<Home />} />
@@ -25,5 +28,6 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </>
   )
 }

@@ -2,6 +2,7 @@ import { useState } from 'react' // remembers what is typed
 import type { FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query' // for actions that change data
 import { Link } from 'react-router' // changes page without reloading
+import PasswordField from '../components/PasswordField.tsx'
 import { api, ApiError } from '../api/client'
 import { text } from '../strings'
 
@@ -18,7 +19,6 @@ function errorsFrom(error: Error): string[] {
 export default function Register() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [show, setShow] = useState(false) // is the password visible?
 
   const register = useMutation({
     mutationFn: () => api('/api/auth/register/', { method: 'POST', body: { email, password } }),
@@ -48,16 +48,7 @@ export default function Register() {
           <input className="input" type="email" autoComplete="username" required
             value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <label className="field">
-          {text.password}
-          {/* "new-password" lets the phone suggest a strong one */}
-          <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" required
-            value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        <label className="row">
-          <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
-          {text.showPassword}
-        </label>
+        <PasswordField label={text.password} autoComplete="new-password" value={password} onChange={setPassword} />
         {register.isError && (
           <div className="error" role="alert">
             {errorsFrom(register.error).map((message) => <p key={message}>{message}</p>)} {/* one line each */}

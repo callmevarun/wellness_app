@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router' // reads ?uid=...&token=...
+import PasswordField from '../components/PasswordField.tsx'
 import { api, ApiError } from '../api/client'
 import { text } from '../strings'
 
@@ -18,7 +19,6 @@ export default function ResetPassword() {
   const uid = params.get('uid') // which account
   const token = params.get('token') // proof the link is genuine
   const [password, setPassword] = useState('')
-  const [show, setShow] = useState(false)
   const queryClient = useQueryClient()
 
   const reset = useMutation({
@@ -40,15 +40,7 @@ export default function ResetPassword() {
         <p role="status">{text.passwordChanged}</p>
       ) : (
         <form className="card stack" onSubmit={submit}>
-          <label className="field">
-            {text.newPassword}
-            <input className="input" type={show ? 'text' : 'password'} autoComplete="new-password" required
-              value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
-          <label className="row">
-            <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />
-            {text.showPassword}
-          </label>
+          <PasswordField label={text.newPassword} autoComplete="new-password" value={password} onChange={setPassword} />
           {reset.isError && (
             <div className="error" role="alert">
               {errorsFrom(reset.error).map((message) => <p key={message}>{message}</p>)}

@@ -90,3 +90,102 @@
   color: var(--color-danger-text);
   background: var(--color-danger-soft);
 }
+
+.field {
+  display: flex; /* stack the label text above its box */
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+.input {
+  min-height: var(--tap-size); /* easy to tap */
+  padding: 0 var(--space-3);
+  font: inherit; /* 16px or more also stops iPhones zooming in */
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.error {
+  color: var(--color-danger-text);
+}
+
+.btn:disabled {
+  opacity: 0.6; /* shows a request is in progress */
+}
+
+.plain-list {
+  list-style: none; /* no bullets */
+  padding: 0; /* remove the default indent */
+}
+
+.input {
+  color: var(--color-text); /* readable in both themes */
+  background: var(--color-surface);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+}
+
+.theme-toggle {
+  display: block;
+  margin-left: auto; /* push to the right edge */
+  min-height: var(--tap-size);
+  padding: 0 var(--space-3);
+  font: inherit;
+  color: var(--color-primary);
+  background: none;
+  border: none;
+}
+
+.links {
+  display: flex; /* links are inline by default, so stack them explicitly */
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* two equal halves */
+  gap: var(--space-2);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-size);
+  padding: var(--space-2);
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-md);
+}
+
+.tab[aria-current='page'] { /* the open tab is filled in */
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  overflow-wrap: anywhere; /* long emails wrap on narrow phones */
+}
+
+.avatar {
+  flex: none; /* never squash the circle */
+  display: grid;
+  place-items: center;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  border-radius: 50%;
+  background: var(--color-soft);
+  font-weight: 700;
+}

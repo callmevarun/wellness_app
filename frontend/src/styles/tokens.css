@@ -47,7 +47,7 @@
 
 /* Layer 3: sizes */
 :root {
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --text-sm: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.125rem;
@@ -66,4 +66,23 @@
   --radius-lg: 1rem;
 
   --tap-size: 3rem; /* the smallest comfortable size for a thumb */
+}
+
+/* Dark mode: same role names, new values. No component needs to change. */
+:root { color-scheme: light; }
+:root[data-theme='dark'] {
+  color-scheme: dark; /* darkens checkboxes and scrollbars too */
+  --color-bg: #111916;
+  --color-surface: #1a2420;
+  --color-text: #e8eee9;
+  --color-text-muted: #a3b2aa;
+  --color-heading: #c9d9e6;
+  --color-border: #32423a;
+  --color-primary: #8fd14f; /* bright green reads well on dark */
+  --color-primary-pressed: #7bbd3c;
+  --color-on-primary: #10200a;
+  --color-soft: #1f3020;
+  --color-info: #62c3d3;
+  --color-info-soft: #15323a;
+  --color-danger-text: #ffb4ab;
 }
