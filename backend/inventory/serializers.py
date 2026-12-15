@@ -2,6 +2,8 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from .models import Product
+
 
 class ProductCreateSerializer(serializers.Serializer):
     # CharField strips spaces and rejects blank text by default, so "   " is refused
@@ -10,6 +12,10 @@ class ProductCreateSerializer(serializers.Serializer):
     description = serializers.CharField(required=False, allow_blank=True, default="")
     packaging_unit = serializers.CharField(max_length=50)       # e.g. tub, bottle, box
     consumption_unit = serializers.CharField(max_length=50)     # e.g. scoop, tablet, sachet
+    product_type = serializers.ChoiceField(choices=Product.ProductType.choices, default=Product.ProductType.OTHER)
+    default_units_per_package = serializers.DecimalField(
+        max_digits=10, decimal_places=2, min_value=Decimal("0.01"), required=False, allow_null=True, default=None,
+    )
 
 
 class ProductUpdateSerializer(serializers.Serializer):
@@ -19,6 +25,10 @@ class ProductUpdateSerializer(serializers.Serializer):
     description = serializers.CharField(required=False, allow_blank=True)
     packaging_unit = serializers.CharField(max_length=50, required=False)
     consumption_unit = serializers.CharField(max_length=50, required=False)
+    product_type = serializers.ChoiceField(choices=Product.ProductType.choices, required=False)
+    default_units_per_package = serializers.DecimalField(
+        max_digits=10, decimal_places=2, min_value=Decimal("0.01"), required=False, allow_null=True,
+    )
     is_active = serializers.BooleanField(required=False)         # the only way to "remove" a product
 
 
@@ -30,6 +40,10 @@ def product_payload(product):
         "description": product.description,
         "packaging_unit": product.packaging_unit,
         "consumption_unit": product.consumption_unit,
+        "product_type": product.product_type,
+        "default_units_per_package": (
+            None if product.default_units_per_package is None else str(product.default_units_per_package)
+        ),
         "is_active": product.is_active,
         "created_at": product.created_at,
         "updated_at": product.updated_at,

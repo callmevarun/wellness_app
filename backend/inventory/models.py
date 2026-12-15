@@ -32,6 +32,25 @@ class Product(models.Model):
     # any package of this product exists.
     consumption_unit = models.CharField(max_length=50)
 
+    class ProductType(models.TextChoices):
+        # Lets the shake recipe find "the Formula 1 flavours" without guessing from names
+        FORMULA_1 = "FORMULA_1", "Formula 1"
+        PROTEIN = "PROTEIN", "Protein powder"
+        SHAKEMATE = "SHAKEMATE", "Shakemate"
+        OTHER = "OTHER", "Other"
+
+    product_type = models.CharField(
+        max_length=15,
+        choices=ProductType.choices,
+        default=ProductType.OTHER,
+    )
+
+    # Consumption units in ONE package (60 scoops in a Formula 1 tub). Only a pre-filled
+    # suggestion for the purchase form; every package still stores its own real quantity.
+    default_units_per_package = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+    )
+
     is_active = models.BooleanField(default=True)
 
     created_at = models.DateTimeField(auto_now_add=True)

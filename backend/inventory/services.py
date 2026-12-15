@@ -26,7 +26,8 @@ def _name_taken(name, brand, exclude_pk=None):
     return matches.exists()
 
 
-def create_product(name, brand, description, packaging_unit, consumption_unit):
+def create_product(name, brand, description, packaging_unit, consumption_unit,
+                   product_type="OTHER", default_units_per_package=None):
     if _name_taken(name, brand):
         raise ProductRuleError("A product with this name and brand already exists.")
     try:
@@ -34,6 +35,7 @@ def create_product(name, brand, description, packaging_unit, consumption_unit):
             return Product.objects.create(
                 name=name, brand=brand, description=description,
                 packaging_unit=packaging_unit, consumption_unit=consumption_unit,
+                product_type=product_type, default_units_per_package=default_units_per_package,
             )
     except IntegrityError:                               # two staff saving the same product at the same instant
         raise ProductRuleError("A product with this name and brand already exists.")
