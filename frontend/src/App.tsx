@@ -1,11 +1,16 @@
 import { Route, Routes } from 'react-router'
 import ThemeToggle from './components/ThemeToggle.tsx'
+import Stock from './pages/Stock.tsx'
+import StaffOnly from './auth/StaffOnly.tsx'
 import Gate from './auth/Gate.tsx'
 import ForgotPassword from './pages/ForgotPassword.tsx'
+import CustomerOnly from './auth/CustomerOnly.tsx'
+import Customer from './pages/Customer.tsx'
 import Home from './pages/Home.tsx'
 import Login from './pages/Login.tsx'
 import Mfa from './pages/Mfa.tsx'
 import NotFound from './pages/NotFound.tsx'
+import Products from './pages/Products.tsx'
 import Register from './pages/Register.tsx'
 import ResetPassword from './pages/ResetPassword.tsx'
 import Status from './pages/Status.tsx'
@@ -18,6 +23,13 @@ export default function App() {
     <Routes>
       <Route element={<Gate />}> {/* no path: it only guards the routes inside */}
         <Route path="/" element={<Home />} />
+        <Route element={<StaffOnly />}>
+          <Route path="/products" element={<Products />} />
+          <Route path="/customers/:id" element={<Customer />} /> {/* :id is filled in by the address */}
+        </Route>
+        <Route element={<CustomerOnly />}>
+          <Route path="/stock" element={<Stock />} />
+        </Route>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />

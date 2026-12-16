@@ -189,3 +189,15 @@
   background: var(--color-soft);
   font-weight: 700;
 }
+
+a.card {
+  display: flex; /* a link styled as a card: lay out like the card version */
+  color: inherit;
+  text-decoration: none;
+}
+
+.bar {
+  width: 100%;
+  height: 0.75rem;
+  accent-color: var(--color-primary); /* colours the filled part */
+}

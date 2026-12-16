@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query' // fetches and caches server data
+import { Link } from 'react-router'
 import { api } from '../api/client'
 import { text } from '../strings'
 
@@ -26,13 +27,15 @@ export default function ApprovedList() {
         {approved.data?.map((c) => { // one card per customer
           const name = `${c.first_name} ${c.last_name}`.trim() || c.email // email if no name
           return (
-            <li key={c.id} className="card person">
+            <li key={c.id}>
+              <Link className="card person" to={`/customers/${c.id}`}> {/* the whole card is tappable */}
               <span className="avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span> {/* initial, hidden from screen readers */}
               <div>
                 <strong>{name}</strong>
                 <div className="muted">{c.email}</div>
-                {c.phone && <a href={`tel:${c.phone}`}>{c.phone}</a>} {/* tap to call */}
+                {c.phone && <div>{c.phone}</div>} {/* plain text: a link inside a link is invalid HTML */}
               </div>
+              </Link>
             </li>
           )
         })}

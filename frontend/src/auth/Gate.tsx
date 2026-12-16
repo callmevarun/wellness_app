@@ -22,7 +22,11 @@ export default function Gate() { // wraps every real screen
   }
 
   const target = pathFor(me.data) // where this person should be
-  const visitorPage = me.data === null && ['/register', '/forgot-password'].includes(pathname) // open to logged-out people
-  if (pathname !== target && !visitorPage) return <Navigate to={target} replace /> // replace: Back won't bounce them
+  const signedIn = target === '/' // access state OK
+  const authPage = ['/login', '/mfa', '/status', '/register', '/forgot-password'].includes(pathname)
+  const visitorPage = me.data === null && ['/register', '/forgot-password'].includes(pathname)
+  // signed in: any app page is fine, an auth page is not. Everyone else: only their own page.
+  const allowed = signedIn ? !authPage : pathname === target || visitorPage
+  if (!allowed) return <Navigate to={target} replace /> // replace: Back won't bounce them
   return <Outlet /> // right place: show the matching child route
 }
