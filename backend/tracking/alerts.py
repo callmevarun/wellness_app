@@ -7,7 +7,8 @@ from django.utils import timezone
 from customers.models import CustomerProfile
 from inventory.models import CustomerProduct
 from notifications.models import Notification
-from .estimates import days_left
+from . import recipes
+from .estimates import days_left, meal_days_left
 
 User = get_user_model()
 
@@ -47,7 +48,11 @@ def _check(assignment, today):
         return 0
     days, stock, newest = due
     key = f"low_stock:{assignment.pk}:{newest.pk}"      # a new package starts a new cycle, so it can alert again
-    product = assignment.product.name
+    return _send(assignment, key, assignment.product.name, days, stock)
+
+
+def _send(assignment, key, product, days, stock):
+    """Notifies the customer and every staff user once per key. `assignment` is the one the alert points to."""
     out = stock <= 0
     profile = assignment.customer
 
@@ -82,6 +87,35 @@ def _check(assignment, today):
     return created
 
 
+def _check_pools(profile, today):
+    """Shakes and Afresh use several flavours, so their stock is judged per product TYPE across all flavours."""
+    from .models import MealSchedule
+    if profile.approval_status != CustomerProfile.ApprovalStatus.APPROVED:
+        return 0
+    schedules = list(MealSchedule.objects.filter(customer=profile))
+    if not schedules:
+        return 0
+    assignments = list(
+        CustomerProduct.objects.filter(
+            customer=profile, status=CustomerProduct.Status.ACTIVE, product__product_type__in=recipes.pooled_types(),
+        ).select_related("product", "customer__user").prefetch_related("packages")
+    )
+    created = 0
+    for product_type in recipes.pooled_types():
+        group = [a for a in assignments if a.product.product_type == product_type]
+        packages = [p for a in group for p in a.packages.all()]
+        if not packages:
+            continue                                     # never bought, so nothing to reorder
+        days, stock = meal_days_left(schedules, group, product_type, today)
+        newest = max(packages, key=lambda p: (p.purchase_date, p.created_at, p.pk))
+        rep = next(a for a in group if a.pk == newest.customer_product_id)
+        if days is None or days > rep.low_stock_threshold_days:
+            continue
+        key = f"meal_low_stock:{profile.pk}:{product_type}:{newest.pk}"
+        created += _send(rep, key, recipes.LABELS[product_type], days, stock)
+    return created
+
+
 def _load(queryset):
     return queryset.select_related("product", "customer__user").prefetch_related("schedules", "packages")
 
@@ -89,7 +123,10 @@ def _load(queryset):
 def check_customer_product(customer_product_id):
     """The immediate check, run inside the same transaction as the dose or purchase that may have caused it."""
     assignment = _load(CustomerProduct.objects).filter(pk=customer_product_id).first()
-    return 0 if assignment is None else _check(assignment, timezone.localdate())
+    if assignment is None:
+        return 0
+    today = timezone.localdate()
+    return _check(assignment, today) + _check_pools(assignment.customer, today)
 
 
 def check_all():
@@ -98,4 +135,7 @@ def check_all():
     assignments = _load(CustomerProduct.objects.filter(
         status=CustomerProduct.Status.ACTIVE, customer__approval_status=CustomerProfile.ApprovalStatus.APPROVED,
     ))
-    return sum(_check(a, today) for a in assignments)
+    created = sum(_check(a, today) for a in assignments)
+    for profile in CustomerProfile.objects.filter(approval_status=CustomerProfile.ApprovalStatus.APPROVED).select_related("user"):
+        created += _check_pools(profile, today)
+    return created

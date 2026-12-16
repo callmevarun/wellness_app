@@ -182,10 +182,30 @@ class DoseLog(models.Model):
         editable=False
     )
 
+    # A normal dose has a schedule. A meal line (one product's share of a shake) has
+    # meal_log and customer_product instead; the constraint below enforces one or the other.
     schedule = models.ForeignKey(
         ConsumptionSchedule,
         on_delete=models.PROTECT,
-        related_name="dose_logs"
+        related_name="dose_logs",
+        null=True,
+        blank=True,
+    )
+
+    meal_log = models.ForeignKey(
+        "tracking.MealLog",
+        on_delete=models.PROTECT,
+        related_name="lines",
+        null=True,
+        blank=True,
+    )
+
+    customer_product = models.ForeignKey(
+        "inventory.CustomerProduct",
+        on_delete=models.PROTECT,
+        related_name="meal_lines",
+        null=True,
+        blank=True,
     )
 
     consumption_date = models.DateField()
@@ -255,6 +275,18 @@ class DoseLog(models.Model):
             models.UniqueConstraint(
                 fields=["schedule", "consumption_date"],
                 name="unique_schedule_daily_dose"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(schedule__isnull=False, meal_log__isnull=True, customer_product__isnull=True)
+                    | Q(schedule__isnull=True, meal_log__isnull=False, customer_product__isnull=False)
+                ),
+                name="dose_is_single_or_meal_line"
+            ),
+            models.UniqueConstraint(
+                fields=["meal_log", "customer_product"],
+                condition=Q(meal_log__isnull=False),
+                name="unique_meal_line_per_product"
             ),
             models.CheckConstraint(
                 condition=Q(quantity__gt=0),
@@ -335,7 +367,7 @@ class DoseLog(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.schedule} - {self.consumption_date} - {self.status}"
+        return f"{self.schedule or self.meal_log} - {self.consumption_date} - {self.status}"
 
 
 class DoseLogHistory(models.Model):
@@ -428,3 +460,63 @@ class DoseLogHistory(models.Model):
 
 
 # REMOVED: CenterAttendance and AttendanceHistory (attendance is not tracked)
+
+class MealSchedule(models.Model):
+    """
+    A customer's recurring shake or Afresh. The products and scoops are chosen on the day
+    (flavours change), so unlike ConsumptionSchedule this belongs to the customer, not to one product.
+    """
+
+    class Kind(models.TextChoices):
+        SHAKE = "SHAKE", "Shake"
+        AFRESH = "AFRESH", "Afresh"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.ForeignKey("customers.CustomerProfile", on_delete=models.PROTECT, related_name="meal_schedules")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    time_slot = models.CharField(max_length=20, choices=ConsumptionSchedule.TimeSlot.choices)
+    scheduled_time = models.TimeField()
+    effective_from = models.DateField()
+    effective_until = models.DateField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(effective_until__isnull=True) | Q(effective_until__gte=models.F("effective_from")),
+                name="meal_schedule_date_range_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.customer} - {self.kind} - {self.time_slot}"
+
+
+class MealLog(models.Model):
+    """One shake or Afresh on one day. Its stock effect lives in DoseLog rows (the lines)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    schedule = models.ForeignKey(MealSchedule, on_delete=models.PROTECT, related_name="logs")
+    consumption_date = models.DateField()
+    status = models.CharField(max_length=20, choices=DoseLog.Status.choices, default=DoseLog.Status.PENDING)
+    people_count = models.PositiveSmallIntegerField(default=1)
+    shortfall_quantity = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    first_reported_at = models.DateTimeField(null=True, blank=True)
+    last_reported_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["schedule", "consumption_date"], name="unique_meal_schedule_daily_log"),
+            models.CheckConstraint(
+                condition=Q(people_count__gte=1) & Q(people_count__lte=10),
+                name="meal_people_count_in_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(shortfall_quantity=0) | Q(status="CONSUMED"),
+                name="meal_shortfall_only_if_consumed",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.schedule} - {self.consumption_date} - {self.status}"

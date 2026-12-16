@@ -37,6 +37,7 @@ class Product(models.Model):
         FORMULA_1 = "FORMULA_1", "Formula 1"
         PROTEIN = "PROTEIN", "Protein powder"
         SHAKEMATE = "SHAKEMATE", "Shakemate"
+        AFRESH = "AFRESH", "Afresh"
         OTHER = "OTHER", "Other"
 
     product_type = models.CharField(

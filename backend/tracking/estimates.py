@@ -27,3 +27,23 @@ def days_left(assignment, stock, today):
     if usage <= 0:
         return None                                     # nothing scheduled, so no estimate
     return (stock / usage).quantize(Decimal("0.1"), rounding=ROUND_DOWN)   # round down: better to warn early than late
+
+
+def meal_days_left(schedules, assignments, product_type, today):
+    """
+    Days the customer's stock of one product TYPE should last, pooled over all its flavours.
+    schedules: the customer's MealSchedules; assignments: their active products of this type.
+    Returns (days or None, total stock). People sharing counts the same way as for single products.
+    """
+    from . import recipes                               # local import keeps this module light
+    stock = sum((p.remaining_quantity for a in assignments for p in a.packages.all()), Decimal("0"))
+    if not assignments:
+        return None, stock
+    people = max(a.people_sharing for a in assignments)
+    usage = sum(
+        (Decimal(recipes.per_person(s.kind, product_type)) * people for s in schedules if schedule_is_current(s, today)),
+        Decimal("0"),
+    )
+    if usage <= 0:
+        return None, stock
+    return (stock / usage).quantize(Decimal("0.1"), rounding=ROUND_DOWN), stock
