@@ -5,6 +5,8 @@ import { api } from '../api/client'
 import { messagesFrom } from '../api/errors'
 import { text } from '../strings'
 import type { Product } from './ProductForm.tsx'
+import ProductManage from './ProductManage.tsx'
+import type { PackageRow } from './ProductManage.tsx'
 import PurchaseForm from './PurchaseForm.tsx'
 
 interface Assignment { // one row from /customers/<id>/products/
@@ -13,24 +15,25 @@ interface Assignment { // one row from /customers/<id>/products/
   status: string
   stock_in_hand: string
   people_sharing: number
+  packages: PackageRow[]
 }
 
 function AssignmentCard({ item, customerId }: { item: Assignment; customerId: string }) {
   const [buying, setBuying] = useState(false)
   const stock = Number(item.stock_in_hand) // "60.00" becomes 60
+  const finished = item.status === 'COMPLETED'
   return (
-    <li className="card stack">
-      <strong>{item.product.name}</strong>
-      <div>
-        {text.statusWord[item.status] ?? item.status} · {text.sharedBy} {item.people_sharing}
-      </div>
+    <li className={finished ? 'card stack muted' : 'card stack'}> {/* a finished product looks faded */}
+      <div><strong>{item.product.name}</strong></div>
+      <div>{text.statusWord[item.status] ?? item.status} · {text.sharedBy} {item.people_sharing}</div>
       <div>{stock > 0 ? `${stock} ${item.product.consumption_unit} ${text.inStock}` : text.noStock}</div>
-      {buying ? (
+      {!finished && (buying ? (
         <PurchaseForm customerId={customerId} assignmentId={item.id}
           suggestedSize={item.product.default_units_per_package} onDone={() => setBuying(false)} />
       ) : (
         <button className="btn btn-secondary" onClick={() => setBuying(true)}>{text.recordPurchase}</button>
-      )}
+      ))}
+      <ProductManage customerId={customerId} assignmentId={item.id} status={item.status} people={item.people_sharing} packages={item.packages} />
     </li>
   )
 }

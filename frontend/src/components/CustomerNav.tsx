@@ -7,6 +7,7 @@ export default function CustomerNav() { // more tabs (Records) join this later
     <nav className="tabs">
       <NavLink className="tab" to="/" end>{text.navHome}</NavLink>
       <NavLink className="tab" to="/stock">{text.navStock}</NavLink>
+      <NavLink className="tab" to="/records">{text.navRecords}</NavLink>
       <AlertsTab />
     </nav>
   )

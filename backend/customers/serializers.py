@@ -1,3 +1,6 @@
+from decimal import Decimal
+
+from django.utils import timezone
 from rest_framework import serializers
 
 from . import services
@@ -10,12 +13,31 @@ class MyDetailsSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=150, required=False)
     last_name = serializers.CharField(max_length=150, required=False)
     phone = serializers.CharField(max_length=25, required=False)
+    date_of_birth = serializers.DateField(required=False, allow_null=True)
+    height_cm = serializers.DecimalField(
+        max_digits=4, decimal_places=1, min_value=Decimal("50"), max_value=Decimal("250"),
+        required=False, allow_null=True,
+    )
+
+    def validate_date_of_birth(self, value):
+        if value is not None and not (10 <= services.age_on(value, timezone.localdate()) <= 100):
+            raise serializers.ValidationError("Enter a valid date of birth.")
+        return value
 
     def validate_phone(self, value):
         try:
             return services.normalize_phone(value)
         except ValueError as exc:
             raise serializers.ValidationError(str(exc))
+
+
+def body_payload(profile):
+    dob = profile.date_of_birth
+    return {
+        "date_of_birth": dob,
+        "age": None if dob is None else services.age_on(dob, timezone.localdate()),
+        "height_cm": None if profile.height_cm is None else str(profile.height_cm),
+    }
 
 
 def details_payload(profile):
@@ -28,6 +50,7 @@ def details_payload(profile):
         "approval_status": profile.approval_status,
         "coaching_mode": profile.coaching_mode,
         "details_complete": services.is_profile_complete(profile),
+        **body_payload(profile),
     }
 
 
@@ -68,6 +91,7 @@ def detail_payload(profile):
     return {
         **list_payload(profile),
         "coaching_mode": profile.coaching_mode,
+        **body_payload(profile),
         "status_history": [
             {
                 "old_status": row.old_status,

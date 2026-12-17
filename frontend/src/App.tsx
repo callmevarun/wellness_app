@@ -12,6 +12,7 @@ import Mfa from './pages/Mfa.tsx'
 import NotFound from './pages/NotFound.tsx'
 import Notifications from './pages/Notifications.tsx'
 import Products from './pages/Products.tsx'
+import Records from './pages/Records.tsx'
 import Register from './pages/Register.tsx'
 import ResetPassword from './pages/ResetPassword.tsx'
 import Status from './pages/Status.tsx'
@@ -31,6 +32,7 @@ export default function App() {
         </Route>
         <Route element={<CustomerOnly />}>
           <Route path="/stock" element={<Stock />} />
+          <Route path="/records" element={<Records />} />
         </Route>
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />

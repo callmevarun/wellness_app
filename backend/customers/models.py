@@ -31,6 +31,11 @@ class CustomerProfile(models.Model):
 
     phone = models.CharField(max_length=20)
 
+    # Body details the customer fills in after approval. Both are optional.
+    # Date of birth rather than age, so the age stays correct as time passes.
+    date_of_birth = models.DateField(null=True, blank=True)
+    height_cm = models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True)
+
     # REMOVED: date_joined (User.date_joined already records registration)
 
     coaching_mode = models.CharField(

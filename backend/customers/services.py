@@ -57,7 +57,15 @@ def notify_staff_if_ready(profile):
     return created
 
 
-def update_my_details(profile, first_name=None, last_name=None, phone=None):
+UNSET = object()            # "the field was not sent", which is different from "sent as null (clear it)"
+
+
+def age_on(born, today):
+    """Whole years between a date of birth and a day."""
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+def update_my_details(profile, first_name=None, last_name=None, phone=None, date_of_birth=UNSET, height_cm=UNSET):
     """Applies only the fields that were sent, then checks whether the profile is now ready for review."""
     with transaction.atomic():                                      # details and alert together, or neither
         profile = CustomerProfile.objects.select_for_update().select_related("user").get(pk=profile.pk)
@@ -70,6 +78,15 @@ def update_my_details(profile, first_name=None, last_name=None, phone=None):
         if phone is not None:
             profile.phone = normalize_phone(phone)
             profile.save(update_fields=["phone", "updated_at"])
+        changed = []
+        if date_of_birth is not UNSET:
+            profile.date_of_birth = date_of_birth
+            changed.append("date_of_birth")
+        if height_cm is not UNSET:
+            profile.height_cm = height_cm
+            changed.append("height_cm")
+        if changed:
+            profile.save(update_fields=changed + ["updated_at"])
         notify_staff_if_ready(profile)
     return profile
 
