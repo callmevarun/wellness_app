@@ -46,6 +46,7 @@ class MealApiTests(MealBase):
         self.assertEqual(shake["status"], "PENDING")
         self.assertEqual({o["name"] for o in shake["options"]}, {"Formula 1 Vanilla", "Formula 1 Chocolate"})
         self.assertEqual(shake["choose_total"], 3)
+        self.assertEqual((shake["usually_at_centre"], shake["people_default"]), (False, 1))
 
     def test_customer_reports_and_sees_the_lines(self):
         body = {"schedule_id": str(self.shake.pk), "consumption_date": str(self.today), "status": "CONSUMED",
@@ -83,3 +84,8 @@ class MealApiTests(MealBase):
         self.assertEqual(self.staff_client.post("/api/tracking/meals/correct/", body, format="json").status_code, 200)
         # the same old day is refused to the customer
         self.assertEqual(self.client_.post("/api/tracking/my/meals/", body, format="json").status_code, 409)
+
+    def test_centre_flag_is_saved_and_returned(self):
+        body = {"kind": "SHAKE", "time_slot": "MORNING", "scheduled_time": "08:00", "usually_at_centre": True}
+        res = self.staff_client.post(f"/api/tracking/customers/{self.profile.pk}/meal-schedules/", body, format="json")
+        self.assertEqual((res.status_code, res.json()["usually_at_centre"]), (201, True))

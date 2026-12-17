@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router' // useParams reads the :id from the address
 import { api } from '../api/client'
+import MealPlan from '../components/MealPlan.tsx'
 import CustomerProducts from '../components/CustomerProducts.tsx'
 import StaffNav from '../components/StaffNav.tsx'
 import { text } from '../strings'
@@ -34,7 +35,7 @@ export default function Customer() {
           <div>{p.email}</div>
           {p.phone && <a href={`tel:${p.phone}`}>{p.phone}</a>}
           {p.approval_status === 'APPROVED'
-            ? id && <CustomerProducts customerId={id} />
+            ? id && <><CustomerProducts customerId={id} /><MealPlan customerId={id} /></>
             : <p className="muted">{text.notApproved}</p>}
         </>
       )}

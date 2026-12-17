@@ -2,7 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from notifications.models import Notification
-from . import alerts, estimates
+from . import alerts, estimates, meals
 from .models import MealSchedule
 from .test_meals import MealBase
 
@@ -62,3 +62,19 @@ class PooledAlertTests(MealBase):
         self.drain(self.f1_choc, Decimal("1"))
         alerts.check_all()
         self.assertEqual(Notification.objects.filter(title__contains="Formula 1").count(), 0)
+
+
+class CentreMealTests(MealBase):
+    def test_a_centre_meal_is_left_out_of_days_left(self):
+        MealSchedule.objects.all().delete()
+        meals.create_meal_schedule(self.profile.pk, "SHAKE", "MORNING", "08:00", usually_at_centre=True)
+        meals.create_meal_schedule(self.profile.pk, "SHAKE", "NIGHT", "21:00")
+        schedules = list(MealSchedule.objects.filter(customer=self.profile))
+        days, _ = estimates.meal_days_left(schedules, [self.f1_van], "FORMULA_1", self.today)
+        self.assertEqual(days, Decimal("20.0"))               # 60 scoops, only the night shake (3) counts
+
+    def test_a_centre_meal_can_still_be_reported_at_home(self):
+        MealSchedule.objects.all().delete()
+        morning = meals.create_meal_schedule(self.profile.pk, "SHAKE", "MORNING", "08:00", usually_at_centre=True)
+        self.report(morning, [{"customer_product": str(self.f1_van.pk), "quantity": 3}])
+        self.assertEqual(self.left(self.f1_van), Decimal("57"))

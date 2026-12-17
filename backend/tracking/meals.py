@@ -22,7 +22,8 @@ FLEXIBLE = {kind: (flex_type, Decimal(total)) for kind, (flex_type, total) in re
 FIXED = {kind: {t: Decimal(n) for t, n in fixed.items()} for kind, fixed in recipes.FIXED.items()}
 
 
-def create_meal_schedule(customer_id, kind, time_slot, scheduled_time, effective_from=None, effective_until=None):
+def create_meal_schedule(customer_id, kind, time_slot, scheduled_time, effective_from=None, effective_until=None,
+                         usually_at_centre=False):
     from customers.models import CustomerProfile
     today = timezone.localdate()
     effective_from = effective_from or today
@@ -41,7 +42,7 @@ def create_meal_schedule(customer_id, kind, time_slot, scheduled_time, effective
                 raise ScheduleRuleError("This customer already has that meal at that time. End it first.")
         return MealSchedule.objects.create(
             customer=profile, kind=kind, time_slot=time_slot, scheduled_time=scheduled_time,
-            effective_from=effective_from, effective_until=effective_until,
+            effective_from=effective_from, effective_until=effective_until, usually_at_centre=usually_at_centre,
         )
 
 

@@ -39,12 +39,13 @@ class MealScheduleCreateSerializer(serializers.Serializer):
     scheduled_time = serializers.TimeField()
     effective_from = serializers.DateField(required=False)
     effective_until = serializers.DateField(required=False, allow_null=True)
+    usually_at_centre = serializers.BooleanField(required=False, default=False)
 
 
 def schedule_payload(s):
     return {
         "id": str(s.pk), "kind": s.kind, "time_slot": s.time_slot, "scheduled_time": s.scheduled_time.strftime("%H:%M"),
-        "effective_from": str(s.effective_from), "effective_until": None if s.effective_until is None else str(s.effective_until),
+        "usually_at_centre": s.usually_at_centre, "effective_from": str(s.effective_from), "effective_until": None if s.effective_until is None else str(s.effective_until),
     }
 
 
@@ -114,8 +115,11 @@ class MyMealsView(APIView):
                 rows.append({
                     "schedule_id": str(s.pk), "kind": s.kind, "time_slot": s.time_slot,
                     "scheduled_time": s.scheduled_time.strftime("%H:%M"), "consumption_date": str(day),
+                    "usually_at_centre": s.usually_at_centre,
                     "status": "PENDING" if meal is None else meal.status,
                     "people_count": None if meal is None else meal.people_count,
+                    # how many people share the kit by default (the highest among the options)
+                    "people_default": max([a.people_sharing for a in assignments if a.product.product_type == flex_type] or [1]),
                     "choose_total": flex_total,                       # scoops per person to split across the options
                     "options": [   # the products the customer can choose between today
                         {"customer_product": str(a.pk), "name": a.product.name,

@@ -479,6 +479,10 @@ class MealSchedule(models.Model):
     effective_from = models.DateField()
     effective_until = models.DateField(null=True, blank=True)
 
+    # True for a meal the centre usually prepares (the morning shake). The customer can still report
+    # taking it at home, which uses their stock, but it is left out of the days-left estimate.
+    usually_at_centre = models.BooleanField(default=False)
+
     class Meta:
         constraints = [
             models.CheckConstraint(

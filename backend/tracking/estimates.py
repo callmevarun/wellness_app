@@ -41,7 +41,7 @@ def meal_days_left(schedules, assignments, product_type, today):
         return None, stock
     people = max(a.people_sharing for a in assignments)
     usage = sum(
-        (Decimal(recipes.per_person(s.kind, product_type)) * people for s in schedules if schedule_is_current(s, today)),
+        (Decimal(recipes.per_person(s.kind, product_type)) * people for s in schedules if schedule_is_current(s, today) and not s.usually_at_centre),
         Decimal("0"),
     )
     if usage <= 0:

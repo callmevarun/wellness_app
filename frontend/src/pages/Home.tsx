@@ -1,5 +1,6 @@
 import { useMe } from '../auth/session'
 import CustomerNav from '../components/CustomerNav.tsx'
+import TodayMeals from '../components/TodayMeals.tsx'
 import StaffNav from '../components/StaffNav.tsx'
 import StaffHome from '../components/StaffHome.tsx'
 import LogoutButton from '../components/LogoutButton.tsx'
@@ -19,7 +20,7 @@ export default function Home() { // placeholder until the staff and customer scr
       ) : (
         <>
           {me.data?.role === 'CUSTOMER' && <CustomerNav />}
-          <p className="muted">{me.data && text.home[me.data.role]}</p>
+          {me.data?.role === 'CUSTOMER' ? <TodayMeals /> : <p className="muted">{me.data && text.home[me.data.role]}</p>}
         </>
       )}
       <LogoutButton />
