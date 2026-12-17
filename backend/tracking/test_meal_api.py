@@ -89,3 +89,16 @@ class MealApiTests(MealBase):
         body = {"kind": "SHAKE", "time_slot": "MORNING", "scheduled_time": "08:00", "usually_at_centre": True}
         res = self.staff_client.post(f"/api/tracking/customers/{self.profile.pk}/meal-schedules/", body, format="json")
         self.assertEqual((res.status_code, res.json()["usually_at_centre"]), (201, True))
+
+    def test_stock_cards_show_pooled_days_left(self):
+        cards = {c["product"]: c for c in self.client_.get("/api/inventory/my/stock/").json()}
+        van, choc = cards["Formula 1 Vanilla"], cards["Formula 1 Chocolate"]
+        self.assertEqual((van["days_left"], van["days_left_pooled_label"]), ("40.0", "Formula 1"))   # 120 scoops, 3 a night
+        self.assertEqual(van["days_left"], choc["days_left"])                                         # the same figure on each flavour
+        self.assertEqual(cards["Shakemate"]["days_left"], "18.0")
+        self.assertEqual(cards["Afresh Peach"]["days_left"], "50.0")
+
+    def test_single_product_still_uses_its_own_schedule(self):
+        MealSchedule.objects.all().delete()                           # no meals, so nothing is pooled
+        cards = self.client_.get("/api/inventory/my/stock/").json()
+        self.assertTrue(all(c["days_left"] is None and c["days_left_pooled_label"] is None for c in cards))

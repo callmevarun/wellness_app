@@ -8,6 +8,8 @@ interface StockCard { // one product, as /api/inventory/my/stock/ sends it
   product: string
   consumption_unit: string
   total_remaining: string
+  days_left: string | null
+  days_left_pooled_label: string | null // set when the number covers every flavour of a type
   closed_count: number
   open_count: number
   packages: { state: string; remaining_quantity: string; original_quantity: string; purchase_date: string }[]
@@ -28,6 +30,12 @@ export default function Stock() {
           <li key={card.customer_product} className="card stack">
             <strong>{card.product}</strong>
             <div>{Number(card.total_remaining)} {card.consumption_unit} {text.left}</div>
+            {card.days_left !== null && (
+              <div>
+                {Number(card.days_left) < 1 ? text.lessThanDay : `${text.daysLeft} ${Math.floor(Number(card.days_left))} ${text.daysWord}`}
+                {card.days_left_pooled_label && <span className="muted"> ({text.acrossAll} {card.days_left_pooled_label})</span>}
+              </div>
+            )}
             <div className="muted">
               {card.closed_count} {text.sealed} · {card.open_count} {text.opened}
             </div>

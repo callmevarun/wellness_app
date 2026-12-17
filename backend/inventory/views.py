@@ -125,6 +125,38 @@ class MySharingView(APIView):
         return Response({"people_sharing": assignment.people_sharing})
 
 
+def with_days_left(profile, assignments):
+    """
+    Stock cards plus "about how many days left". Shakes and Afresh use several flavours, so for
+    those the estimate is pooled over the whole product type (and says so); other products use their schedule.
+    """
+    from django.utils import timezone
+    from tracking import recipes
+    from tracking.estimates import days_left, meal_days_left
+    from tracking.models import MealSchedule
+
+    today = timezone.localdate()
+    schedules = list(MealSchedule.objects.filter(customer=profile))
+    pooled = {}
+    for kind in recipes.pooled_types():
+        group = [a for a in assignments if a.product.product_type == kind and a.status == CustomerProduct.Status.ACTIVE]
+        if group and schedules:
+            pooled[kind] = meal_days_left(schedules, group, kind, today)[0]
+    cards = []
+    for a in assignments:
+        card = stock_card_payload(a)
+        kind = a.product.product_type
+        if kind in pooled and pooled[kind] is not None:
+            days, label = pooled[kind], recipes.LABELS[kind]
+        else:
+            stock = sum((p.remaining_quantity for p in a.packages.all()), 0)
+            days, label = days_left(a, stock, today), None
+        card["days_left"] = None if days is None else str(days)
+        card["days_left_pooled_label"] = label          # set when the number covers every flavour of that type
+        cards.append(card)
+    return cards
+
+
 class MyStockView(APIView):
     permission_classes = [IsApprovedCustomer]
 
@@ -134,8 +166,9 @@ class MyStockView(APIView):
             .exclude(status=CustomerProduct.Status.COMPLETED)
             .select_related("product")
             .order_by("product__name")
+            .prefetch_related("packages", "schedules")
         )
-        return Response([stock_card_payload(a) for a in rows])
+        return Response(with_days_left(request.user.customer_profile, list(rows)))
 
 
 class AdjustPackageView(APIView):

@@ -10,6 +10,7 @@ import Home from './pages/Home.tsx'
 import Login from './pages/Login.tsx'
 import Mfa from './pages/Mfa.tsx'
 import NotFound from './pages/NotFound.tsx'
+import Notifications from './pages/Notifications.tsx'
 import Products from './pages/Products.tsx'
 import Register from './pages/Register.tsx'
 import ResetPassword from './pages/ResetPassword.tsx'
@@ -23,6 +24,7 @@ export default function App() {
     <Routes>
       <Route element={<Gate />}> {/* no path: it only guards the routes inside */}
         <Route path="/" element={<Home />} />
+        <Route path="/notifications" element={<Notifications />} /> {/* both roles */}
         <Route element={<StaffOnly />}>
           <Route path="/products" element={<Products />} />
           <Route path="/customers/:id" element={<Customer />} /> {/* :id is filled in by the address */}
