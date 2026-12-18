@@ -5,7 +5,6 @@ import BodyAndGoal from '../components/BodyAndGoal.tsx'
 import CustomerProducts from '../components/CustomerProducts.tsx'
 import MealCorrect from '../components/MealCorrect.tsx'
 import MealPlan from '../components/MealPlan.tsx'
-import StaffNav from '../components/StaffNav.tsx'
 import { text } from '../strings'
 
 interface Person {
@@ -31,8 +30,7 @@ export default function Customer() {
   const p = person.data
 
   return (
-    <main className="page stack">
-      <StaffNav />
+    <div className="stack"> {/* the shell around this page already provides <main> */}
       <Link to="/?tab=approved">{text.backToCustomers}</Link>
       {person.isPending && <p className="muted">{text.loading}</p>}
       {person.isError && <p className="error" role="alert">{person.error.message}</p>}
@@ -59,6 +57,6 @@ export default function Customer() {
           )}
         </>
       )}
-    </main>
+    </div>
   )
 }

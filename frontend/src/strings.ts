@@ -196,6 +196,12 @@ export const text = {
   password: 'Password',
   logIn: 'Log in',
   logOut: 'Log out',
+  menu: 'Menu',
+  closeMenu: 'Close menu',
+  mainNav: 'Main navigation',
+  skipToContent: 'Skip to content',
+  signedInAs: 'Signed in as',
+  roles: { STAFF: 'Staff', CUSTOMER: 'Customer', TECH_ADMIN: 'Administrator' } as Record<string, string>, // keys are the user roles
   mfaTitle: 'Enter your code',
   mfaLabel: 'Code from your authenticator app, or a recovery code',
   verify: 'Verify',

@@ -1,0 +1,119 @@
+/* The signed-in frame. Only semantic tokens from tokens.css are used here,
+   so the Phase 2 palette change restyles the shell without touching this file. */
+
+.shell {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr); /* fixed sidebar + the rest. minmax(0, ...) lets wide content shrink instead of pushing the page sideways */
+  min-height: 100dvh;
+}
+
+/* ---- Sidebar (laptop) ---- */
+.shell-sidebar {
+  position: sticky; /* stays put while the page scrolls */
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100dvh;
+  padding: var(--space-5) var(--space-4);
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+.shell-sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-3); }
+.shell-brand { font-size: var(--text-lg); font-weight: 700; color: var(--color-heading); overflow-wrap: anywhere; }
+
+.shell-nav { display: flex; flex-direction: column; gap: var(--space-1); }
+.nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between; /* label left, unread badge right */
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+  padding: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+.nav-link:hover { color: var(--color-text); background: var(--color-surface-muted); }
+.nav-link[aria-current='page'] { color: var(--color-primary); background: var(--color-soft); } /* the open page */
+.nav-link .badge { padding: 0 var(--space-2); font-size: var(--text-xs); color: var(--color-on-primary); background: var(--color-primary); border-radius: var(--radius-pill); }
+
+.shell-account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: auto; /* soaks up the free height, so this block sits at the bottom */
+  padding: var(--space-4) var(--space-3) 0;
+  border-top: 1px solid var(--color-border); /* visually separated from the links */
+}
+.shell-email { font-size: var(--text-sm); font-weight: 600; overflow-wrap: anywhere; margin-bottom: var(--space-2); } /* long emails wrap */
+.shell-account .theme-toggle { width: 100%; margin-left: 0; text-align: left; } /* beat the "push to the right" rule */
+.shell-account .btn { width: 100%; }
+
+/* ---- Content area ---- */
+.shell-main {
+  width: 100%;
+  max-width: var(--content-width);
+  min-width: 0;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) calc(var(--space-7) + env(safe-area-inset-bottom));
+}
+.shell-main:focus { outline: none; } /* it is only focused by the skip link */
+
+.skip-link { position: absolute; left: var(--space-3); top: -4rem; z-index: 100; padding: var(--space-2) var(--space-4); color: var(--color-on-primary); background: var(--color-primary); border-radius: var(--radius-sm); }
+.skip-link:focus { top: var(--space-3); } /* slides into view only when tabbed to */
+
+/* Phone-only parts are hidden on a laptop */
+.shell-topbar, .shell-scrim, .shell-close-btn { display: none; }
+
+.shell-menu-btn, .shell-close-btn {
+  min-height: var(--tap-size);
+  padding: 0 var(--space-3);
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* ---- Phone and small tablet: top bar + slide-in menu ---- */
+@media (max-width: 899px) {
+  .shell { display: block; }
+
+  .shell-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-4) var(--space-2); /* env() keeps clear of the notch */
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .shell-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0; /* top, right, bottom, left: glued to the left edge */
+    z-index: 40;
+    width: min(18rem, 85vw);
+    padding-top: calc(var(--space-5) + env(safe-area-inset-top));
+    padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+    border-right: 0;
+    box-shadow: var(--shadow-md);
+    transform: translateX(-100%); /* parked off-screen */
+    visibility: hidden; /* also removes it from Tab order and screen readers while closed */
+    transition: transform 200ms ease, visibility 0s linear 200ms; /* visibility waits until the slide finishes */
+  }
+  .shell-sidebar.is-open { transform: none; visibility: visible; transition: transform 200ms ease; }
+
+  .shell-close-btn { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .shell-scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / 40%); }
+
+  .shell-main { padding: var(--space-4) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom)); }
+}

@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
 import BodyDetailsForm from '../components/BodyDetailsForm.tsx'
-import CustomerNav from '../components/CustomerNav.tsx'
 import WeightSummary from '../components/WeightSummary.tsx'
 import type { Summary } from '../components/WeightSummary.tsx'
 import { text } from '../strings'
@@ -16,8 +15,7 @@ export default function Records() {
   const last5 = (weights.data?.records ?? []).slice(0, 5) // the API sends newest first
 
   return (
-    <main className="page stack">
-      <CustomerNav />
+    <div className="stack"> {/* the shell around this page already provides <main> */}
       <h1>{text.recordsTitle}</h1>
       {weights.isPending && <p className="muted">{text.loading}</p>}
       {weights.isError && <p className="error" role="alert">{weights.error.message}</p>}
@@ -32,6 +30,6 @@ export default function Records() {
         ))}
       </ul>
       <BodyDetailsForm />
-    </main>
+    </div>
   )
 }

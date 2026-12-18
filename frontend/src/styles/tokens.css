@@ -1,88 +1,102 @@
-/* Layer 1: the palette. These are the only hex codes in the app. */
+/* Layer 1: primitive palette. Components should use semantic roles below. */
 :root {
-  --palette-green-bright: #78be20;
-  --palette-green-deep: #2f6b0f;
-  --palette-green-pressed: #265a0c;
-  --palette-green-tint: #f1f8e8;
-  --palette-teal: #0e6e7e;
-  --palette-teal-tint: #e6f4f6;
-  --palette-slate: #3e5568;
-  --palette-ink: #1f2933;
-  --palette-muted: #5b6b76;
-  --palette-cream: #faf8f2;
+  --palette-green-bright: #8eae82;
+  --palette-green-deep: #315b45;
+  --palette-green-pressed: #254936;
+  --palette-green-tint: #eaf1e8;
+  --palette-teal: #397b7b;
+  --palette-teal-tint: #e8f2f0;
+  --palette-slate: #35483e;
+  --palette-ink: #26332c;
+  --palette-muted: #718078;
+  --palette-cream: #f5f6f1;
   --palette-white: #ffffff;
-  --palette-line: #e4e0d4;
-  --palette-amber-tint: #faeeda;
-  --palette-amber-ink: #633806;
-  --palette-red: #c62828;
-  --palette-red-tint: #fcebeb;
-  --palette-red-ink: #791f1f;
+  --palette-line: #e2e8df;
+  --palette-amber-tint: #fbf1dc;
+  --palette-amber-ink: #79551b;
+  --palette-red: #b84c48;
+  --palette-red-tint: #faeae8;
+  --palette-red-ink: #873b36;
 }
 
-/* Layer 2: roles. Screens and components use only these, never the palette directly,
-   so changing a colour later means changing one line here. */
+/* Layer 2: semantic roles. */
 :root {
+  color-scheme: light;
   --color-bg: var(--palette-cream);
   --color-surface: var(--palette-white);
+  --color-surface-raised: #ffffff;
+  --color-surface-muted: #eef2eb;
   --color-text: var(--palette-ink);
   --color-text-muted: var(--palette-muted);
   --color-heading: var(--palette-slate);
   --color-border: var(--palette-line);
-
   --color-primary: var(--palette-green-deep);
   --color-primary-pressed: var(--palette-green-pressed);
-  --color-on-primary: var(--palette-white);
+  --color-on-primary: #ffffff;
   --color-highlight: var(--palette-green-bright);
   --color-soft: var(--palette-green-tint);
-
   --color-info: var(--palette-teal);
   --color-info-soft: var(--palette-teal-tint);
-
   --color-warn-soft: var(--palette-amber-tint);
   --color-warn-text: var(--palette-amber-ink);
   --color-danger: var(--palette-red);
   --color-danger-soft: var(--palette-red-tint);
   --color-danger-text: var(--palette-red-ink);
+  --shadow-sm: 0 1px 2px rgb(38 51 44 / 5%);
+  --shadow-md: 0 8px 24px rgb(38 51 44 / 7%);
+  --shadow-focus: 0 0 0 3px rgb(57 123 123 / 18%);
 }
 
-/* Layer 3: sizes */
+/* Layer 3: typography, spacing, shape and motion. */
 :root {
-  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-md: 1rem;
   --text-lg: 1.125rem;
   --text-xl: 1.375rem;
   --text-2xl: 1.75rem;
-
+  --text-display: clamp(1.85rem, 4vw, 2.5rem);
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-
-  --tap-size: 3rem; /* the smallest comfortable size for a thumb */
+  --space-7: 3rem;
+  --radius-sm: 0.625rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.125rem;
+  --radius-xl: 1.5rem;
+  --radius-pill: 999px;
+  --tap-size: 2.875rem;
+  --content-width: 76rem;
+  --transition-fast: 150ms ease;
 }
 
-/* Dark mode: same role names, new values. No component needs to change. */
-:root { color-scheme: light; }
 :root[data-theme='dark'] {
-  color-scheme: dark; /* darkens checkboxes and scrollbars too */
-  --color-bg: #111916;
-  --color-surface: #1a2420;
+  color-scheme: dark;
+  --color-bg: #121a16;
+  --color-surface: #1a2620;
+  --color-surface-raised: #202e27;
+  --color-surface-muted: #24332b;
   --color-text: #e8eee9;
-  --color-text-muted: #a3b2aa;
-  --color-heading: #c9d9e6;
-  --color-border: #32423a;
-  --color-primary: #8fd14f; /* bright green reads well on dark */
-  --color-primary-pressed: #7bbd3c;
-  --color-on-primary: #10200a;
-  --color-soft: #1f3020;
-  --color-info: #62c3d3;
-  --color-info-soft: #15323a;
-  --color-danger-text: #ffb4ab;
+  --color-text-muted: #a4b3a9;
+  --color-heading: #d9e5dc;
+  --color-border: #34463b;
+  --color-primary: #a4c69a;
+  --color-primary-pressed: #b7d4ae;
+  --color-on-primary: #17251b;
+  --color-highlight: #a4c69a;
+  --color-soft: #26392c;
+  --color-info: #83c4c0;
+  --color-info-soft: #1d3937;
+  --color-warn-soft: #40351f;
+  --color-warn-text: #f0cf8d;
+  --color-danger: #e58c84;
+  --color-danger-soft: #422a29;
+  --color-danger-text: #f0aaa3;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 18%);
+  --shadow-md: 0 10px 28px rgb(0 0 0 / 22%);
+  --shadow-focus: 0 0 0 3px rgb(131 196 192 / 20%);
 }

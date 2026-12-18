@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query' // a write a
 import { api } from '../api/client'
 import { text } from '../strings'
 
-export default function LogoutButton() {
+export default function LogoutButton({ className = 'btn btn-secondary' }: { className?: string }) { // the look can be chosen by the caller
   const queryClient = useQueryClient()
   const logout = useMutation({
     mutationFn: () => api('/api/auth/logout/', { method: 'POST' }), // ends the session in Django
@@ -14,7 +14,7 @@ export default function LogoutButton() {
 
   return (
     <div className="stack">
-      <button className="btn btn-secondary" disabled={logout.isPending} onClick={() => logout.mutate()}>
+      <button type="button" className={className} disabled={logout.isPending} onClick={() => logout.mutate()}>
         {text.logOut}
       </button>
       {logout.isError && <p className="error" role="alert">{logout.error.message}</p>}

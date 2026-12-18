@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
-import CustomerNav from '../components/CustomerNav.tsx'
 import { text } from '../strings'
 
 interface StockCard { // one product, as /api/inventory/my/stock/ sends it
@@ -19,8 +18,7 @@ export default function Stock() {
   const stock = useQuery({ queryKey: ['my-stock'], queryFn: () => api<StockCard[]>('/api/inventory/my/stock/') })
 
   return (
-    <main className="page stack">
-      <CustomerNav />
+    <div className="stack"> {/* the shell around this page already provides <main> */}
       <h1>{text.stockTitle}</h1>
       {stock.isPending && <p className="muted">{text.loading}</p>}
       {stock.isError && <p className="error" role="alert">{stock.error.message}</p>}
@@ -49,6 +47,6 @@ export default function Stock() {
           </li>
         ))}
       </ul>
-    </main>
+    </div>
   )
 }

@@ -3,7 +3,12 @@ import { NavLink } from 'react-router'
 import { api } from '../api/client'
 import { text } from '../strings'
 
-export default function AlertsTab() { // the "Alerts" tab with an unread count, shared by both navigation bars
+interface Props { // optional settings, so the old tab bars keep working without any change
+  className?: string // how the link looks; the old tab bars rely on the default 'tab'
+  onNavigate?: () => void // runs after a click, so the phone menu can close itself
+}
+
+export default function AlertsTab({ className = 'tab', onNavigate }: Props) { // the "Alerts" link with an unread count, shared by every navigation
   const unread = useQuery({
     queryKey: ['unread-count'],
     queryFn: () => api<{ unread: number }>('/api/notifications/unread-count/'),
@@ -11,7 +16,7 @@ export default function AlertsTab() { // the "Alerts" tab with an unread count, 
   })
   const count = unread.data?.unread ?? 0
   return (
-    <NavLink className="tab" to="/notifications">
+    <NavLink className={className} to="/notifications" onClick={onNavigate}> {/* NavLink adds aria-current="page" on this page */}
       {text.navAlerts}
       {count > 0 && <span className="badge"> {count > 99 ? '99+' : count}</span>} {/* a number, not only a colour */}
     </NavLink>

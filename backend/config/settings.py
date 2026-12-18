@@ -17,7 +17,7 @@ def require_env(name):
         raise ImproperlyConfigured(f"{name} is missing from the environment")
     return value
 
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(BASE_DIR / ".env", override=True)
 
 
 # --------------------------------------------------

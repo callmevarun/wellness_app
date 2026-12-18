@@ -212,3 +212,120 @@ a.card {
 .tab[aria-current='page'] .badge {
   color: inherit; /* on the filled tab, keep the number readable */
 }
+/* --- Wellness design foundation: shared refinements across existing screens --- */
+.page {
+  width: min(100% - 2rem, var(--content-width));
+  max-width: var(--content-width);
+  padding: calc(var(--space-5) + env(safe-area-inset-top)) 0
+    calc(var(--space-7) + env(safe-area-inset-bottom));
+}
+.stack > * + * { margin-top: var(--space-4); }
+.muted { color: var(--color-text-muted); }
+
+.card {
+  padding: clamp(1rem, 2.5vw, 1.375rem);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+.card:has(> a:focus-visible), a.card:focus-visible { box-shadow: var(--shadow-focus); }
+
+.btn {
+  min-height: var(--tap-size);
+  padding: 0.65rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-weight: 650;
+  letter-spacing: 0.005em;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+.btn:not(:disabled):active { transform: translateY(1px); }
+.btn-primary { background: var(--color-primary); color: var(--color-on-primary); }
+.btn-primary:hover:not(:disabled) { background: var(--color-primary-pressed); }
+.btn-secondary { color: var(--color-primary); background: var(--color-surface); border-color: var(--color-border); }
+.btn-secondary:hover:not(:disabled) { background: var(--color-soft); border-color: var(--color-primary); }
+.btn:disabled { cursor: not-allowed; opacity: 0.55; }
+
+.input, select.input, textarea.input {
+  width: 100%;
+  min-height: var(--tap-size);
+  padding: 0.7rem 0.85rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.input:focus { border-color: var(--color-info); box-shadow: var(--shadow-focus); }
+.field { gap: var(--space-2); font-size: var(--text-sm); }
+
+.chip { padding: 0.3rem 0.65rem; border-radius: var(--radius-pill); font-size: var(--text-xs); letter-spacing: 0.01em; }
+.tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  overflow-x: auto;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  scrollbar-width: thin;
+}
+.tab {
+  flex: 1 0 auto;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  transition: color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.tab[aria-current='page'] {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.avatar { background: var(--color-soft); color: var(--color-primary); }
+.theme-toggle {
+  min-height: 2.5rem;
+  padding: 0.45rem 0.85rem;
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--color-text); background: var(--color-surface-muted); }
+
+.bar { height: 0.6rem; border-radius: var(--radius-pill); overflow: hidden; }
+progress { accent-color: var(--color-primary); }
+.error { color: var(--color-danger-text); }
+.plain-list { display: grid; gap: var(--space-3); }
+.plain-list > * + * { margin-top: 0; }
+
+/* Forms and list items remain comfortable on small touch screens. */
+form.card { gap: var(--space-4); }
+form.card > * + * { margin-top: var(--space-1); }
+.links { gap: var(--space-2); }
+
+@media (min-width: 720px) {
+  .page { padding-top: var(--space-7); }
+  .tabs { width: fit-content; max-width: 100%; }
+  .tabs .tab { flex: 0 0 auto; }
+}
+
+@media (max-width: 480px) {
+  .page { width: min(100% - 1.5rem, var(--content-width)); padding-top: calc(var(--space-4) + env(safe-area-inset-top)); }
+  .card { border-radius: var(--radius-md); }
+  .btn { width: 100%; }
+  .row .btn { width: auto; flex: 1 1 auto; }
+}

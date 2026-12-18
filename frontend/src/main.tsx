@@ -6,6 +6,7 @@ import '@fontsource-variable/hanken-grotesk' // font is served by our app, not b
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/components.css'
+import './styles/shell.css' // the sidebar / phone-menu layout; loaded last so it wins ties
 import App from './App.tsx'
 
 // Keeps a copy of every answer from the server so screens share data and don't ask twice

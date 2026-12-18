@@ -1,8 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import CustomerNav from '../components/CustomerNav.tsx'
-import StaffNav from '../components/StaffNav.tsx'
-import { useMe } from '../auth/session'
 import { text } from '../strings'
 
 interface Notice {
@@ -14,7 +11,6 @@ interface Notice {
 }
 
 export default function Notifications() {
-  const me = useMe()
   const queryClient = useQueryClient()
   const list = useQuery({ queryKey: ['notifications'], queryFn: () => api<Notice[]>('/api/notifications/') })
 
@@ -33,8 +29,7 @@ export default function Notifications() {
   const anyUnread = (list.data ?? []).some((n) => !n.is_read)
 
   return (
-    <main className="page stack">
-      {me.data?.role === 'STAFF' ? <StaffNav /> : <CustomerNav />}
+    <div className="stack"> {/* the shell around this page already provides <main> */}
       <h1>{text.alertsTitle}</h1>
       {anyUnread && (
         <button className="btn btn-secondary" disabled={markAll.isPending} onClick={() => markAll.mutate()}>{text.markAllRead}</button>
@@ -54,6 +49,6 @@ export default function Notifications() {
           </li>
         ))}
       </ul>
-    </main>
+    </div>
   )
 }

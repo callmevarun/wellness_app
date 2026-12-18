@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import ProductForm from '../components/ProductForm.tsx'
 import type { Product } from '../components/ProductForm.tsx'
-import StaffNav from '../components/StaffNav.tsx'
 import { text } from '../strings'
 
 function ProductCard({ product }: { product: Product }) {
@@ -43,8 +42,7 @@ export default function Products() {
   const sorted = [...(products.data ?? [])].sort((a, b) => Number(!a.is_active) - Number(!b.is_active))
 
   return (
-    <main className="page stack">
-      <StaffNav />
+    <div className="stack"> {/* the shell around this page already provides <main> */}
       <h1>{text.productsTitle}</h1>
       {adding ? (
         <ProductForm onDone={() => setAdding(false)} />
@@ -57,6 +55,6 @@ export default function Products() {
       <ul className="stack plain-list">
         {sorted.map((product) => <ProductCard key={product.id} product={product} />)}
       </ul>
-    </main>
+    </div>
   )
 }
