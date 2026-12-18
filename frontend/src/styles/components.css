@@ -63,6 +63,20 @@ a.card { display: flex; color: inherit; text-decoration: none; } /* a link style
 .btn-danger { color: var(--color-on-danger); background: var(--color-danger); }
 .btn-danger:hover:not(:disabled) { background: var(--color-danger-pressed); }
 
+/* ---- Notice: a banner that points out something waiting for the person ---- */
+
+.notice {
+  display: flex;
+  flex-wrap: wrap; /* the button drops under the text on a narrow phone */
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  font-weight: 600;
+  border-radius: var(--radius-md);
+}
+.notice-warn { color: var(--color-warn-text); background: var(--color-warn-soft); } /* something needs a decision */
+
 /* ---- Chips: small status labels. Always carry a WORD, colour only adds emphasis ---- */
 
 .chip {

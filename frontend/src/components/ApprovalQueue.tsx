@@ -1,20 +1,12 @@
 import { useState } from 'react' // remembers which button was pressed
 import type { FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
+import { APPROVED_KEY, PENDING_KEY, usePendingCustomers } from '../api/customerQueries'
+import type { PendingCustomer } from '../api/customerQueries'
 import { text } from '../strings'
 
-interface Pending { // one row from GET /api/customers/
-  id: string
-  email: string
-  first_name: string
-  last_name: string
-  phone: string
-  email_verified: boolean
-  details_complete: boolean
-}
-
-function PendingCard({ customer }: { customer: Pending }) { // one person, one set of state
+function PendingCard({ customer }: { customer: PendingCustomer }) { // one person, one set of state
   const queryClient = useQueryClient()
   const [choice, setChoice] = useState<'APPROVED' | 'REJECTED' | null>(null) // null = nothing chosen yet
   const [reason, setReason] = useState('')
@@ -25,7 +17,11 @@ function PendingCard({ customer }: { customer: Pending }) { // one person, one s
       method: 'POST', body: { status: choice, reason },
     }),
     // onSettled runs after success OR failure: if the other parent already decided, the list still updates
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['pending-customers'] }),
+    // refresh both lists: the person leaves Pending and, if approved, joins the Approved list and its count
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: PENDING_KEY }),
+      queryClient.invalidateQueries({ queryKey: APPROVED_KEY }),
+    ]),
   })
 
   function submit(event: FormEvent) {
@@ -68,10 +64,7 @@ function PendingCard({ customer }: { customer: Pending }) { // one person, one s
 }
 
 export default function ApprovalQueue() {
-  const pending = useQuery({
-    queryKey: ['pending-customers'],
-    queryFn: () => api<Pending[]>('/api/customers/?status=PENDING'), // Django does the filtering
-  })
+  const pending = usePendingCustomers() // Django does the filtering
 
   return (
     <section className="stack">
