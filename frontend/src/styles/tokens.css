@@ -1,53 +1,73 @@
-/* Layer 1: primitive palette. Components should use semantic roles below. */
+/* Design tokens, palette B ("Fresh green").
+   Layer 1: the raw colours. Layer 2: what each colour is FOR. Components use only layer 2,
+   so a future palette change is an edit to this file alone.
+   Every text/background pair below was checked against WCAG: 4.5:1 for text, 3:1 for borders of fields and focus rings. */
+
+/* Layer 1: primitive palette (light theme) */
 :root {
-  --palette-green-bright: #8eae82;
-  --palette-green-deep: #315b45;
-  --palette-green-pressed: #254936;
-  --palette-green-tint: #eaf1e8;
-  --palette-teal: #397b7b;
-  --palette-teal-tint: #e8f2f0;
-  --palette-slate: #35483e;
-  --palette-ink: #26332c;
-  --palette-muted: #718078;
-  --palette-cream: #f5f6f1;
+  --palette-green-bright: #78be20; /* the brand green (close to Herbalife's Pantone 368 C). Too light for text or buttons, so it is only an accent */
+  --palette-green-deep: #3f7d12; /* the same green, darkened until white text on it passes (5.1:1). Buttons and links */
+  --palette-green-pressed: #2f6309; /* hover and pressed state of green buttons */
+  --palette-green-tint: #edf6e3; /* soft green wash: selected nav item, active row */
+  --palette-blue: #245f85; /* information and keyboard focus. Deliberately NOT green, so it never looks like "approved" */
+  --palette-blue-tint: #e1eff7;
+  --palette-ink: #1f2a18; /* body text */
+  --palette-forest: #1b3410; /* headings */
+  --palette-muted: #586551; /* secondary text (5.6:1 on the page colour) */
+  --palette-cream: #f6f9f1; /* page background */
   --palette-white: #ffffff;
-  --palette-line: #e2e8df;
+  --palette-sage: #f0f5e8; /* quiet surfaces: tab bars, table headers */
+  --palette-line: #dde7d0; /* decorative dividers and card borders */
+  --palette-line-strong: #7d8d72; /* borders of inputs (3.4:1 on white, as WCAG asks for form fields) */
   --palette-amber-tint: #fbf1dc;
-  --palette-amber-ink: #79551b;
-  --palette-red: #b84c48;
-  --palette-red-tint: #faeae8;
-  --palette-red-ink: #873b36;
+  --palette-amber-ink: #6f4b12;
+  --palette-red: #b3322b; /* destructive buttons */
+  --palette-red-pressed: #962a24;
+  --palette-red-tint: #fbe9e7;
+  --palette-red-ink: #8a2822;
+  --palette-success-tint: #e4f1da;
+  --palette-success-ink: #2c5f0e;
+  --palette-neutral-tint: #e9ece4;
+  --palette-neutral-ink: #4a5546;
 }
 
-/* Layer 2: semantic roles. */
+/* Layer 2: semantic roles (light theme) */
 :root {
   color-scheme: light;
   --color-bg: var(--palette-cream);
   --color-surface: var(--palette-white);
-  --color-surface-raised: #ffffff;
-  --color-surface-muted: #eef2eb;
+  --color-surface-raised: var(--palette-white);
+  --color-surface-muted: var(--palette-sage);
   --color-text: var(--palette-ink);
   --color-text-muted: var(--palette-muted);
-  --color-heading: var(--palette-slate);
+  --color-heading: var(--palette-forest);
   --color-border: var(--palette-line);
+  --color-border-strong: var(--palette-line-strong); /* NEW: field borders */
   --color-primary: var(--palette-green-deep);
   --color-primary-pressed: var(--palette-green-pressed);
-  --color-on-primary: #ffffff;
-  --color-highlight: var(--palette-green-bright);
+  --color-on-primary: #ffffff; /* text on a primary-coloured button */
+  --color-highlight: var(--palette-green-bright); /* accents only: never behind or as text */
   --color-soft: var(--palette-green-tint);
-  --color-info: var(--palette-teal);
-  --color-info-soft: var(--palette-teal-tint);
-  --color-warn-soft: var(--palette-amber-tint);
+  --color-info: var(--palette-blue);
+  --color-info-soft: var(--palette-blue-tint);
+  --color-focus: var(--palette-blue); /* NEW: keyboard focus ring */
+  --color-success-soft: var(--palette-success-tint); /* NEW: Approved */
+  --color-success-text: var(--palette-success-ink);
+  --color-warn-soft: var(--palette-amber-tint); /* Pending, low stock */
   --color-warn-text: var(--palette-amber-ink);
-  --color-danger: var(--palette-red);
-  --color-danger-soft: var(--palette-red-tint);
-  --color-danger-text: var(--palette-red-ink);
-  --shadow-sm: 0 1px 2px rgb(38 51 44 / 5%);
-  --shadow-md: 0 8px 24px rgb(38 51 44 / 7%);
-  --shadow-focus: 0 0 0 3px rgb(57 123 123 / 18%);
+  --color-danger: var(--palette-red); /* destructive button background */
+  --color-danger-pressed: var(--palette-red-pressed); /* NEW */
+  --color-on-danger: #ffffff; /* NEW */
+  --color-danger-soft: var(--palette-red-tint); /* Rejected, out of stock */
+  --color-danger-text: var(--palette-red-ink); /* error messages */
+  --color-neutral-soft: var(--palette-neutral-tint); /* NEW: Suspended, retired, inactive */
+  --color-neutral-text: var(--palette-neutral-ink);
+  --shadow-sm: 0 1px 2px rgb(31 42 24 / 6%);
+  --shadow-md: 0 8px 24px rgb(31 42 24 / 8%);
+  --shadow-focus: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-focus); /* a gap, then a solid ring: visible on any background */
 }
 
-/* Layer 3: typography, spacing, shape and motion. */
+/* Layer 3: typography, spacing, shape and motion (shared by both themes, unchanged from before) */
 :root {
   --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   --text-xs: 0.75rem;
@@ -74,29 +94,38 @@
   --transition-fast: 150ms ease;
 }
 
+/* Dark theme: only layer 2 changes. Surfaces step up in lightness (bg < surface < raised),
+   and the bright green becomes the primary because dark text sits well on it. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-bg: #121a16;
-  --color-surface: #1a2620;
-  --color-surface-raised: #202e27;
-  --color-surface-muted: #24332b;
-  --color-text: #e8eee9;
-  --color-text-muted: #a4b3a9;
-  --color-heading: #d9e5dc;
-  --color-border: #34463b;
-  --color-primary: #a4c69a;
-  --color-primary-pressed: #b7d4ae;
-  --color-on-primary: #17251b;
-  --color-highlight: #a4c69a;
-  --color-soft: #26392c;
-  --color-info: #83c4c0;
-  --color-info-soft: #1d3937;
-  --color-warn-soft: #40351f;
+  --color-bg: #0f150c;
+  --color-surface: #172013;
+  --color-surface-raised: #1d2819;
+  --color-surface-muted: #1f2b1b;
+  --color-text: #e6eedf;
+  --color-text-muted: #a3b09a;
+  --color-heading: #dce8d3;
+  --color-border: #2b3a27;
+  --color-border-strong: #6b7d61;
+  --color-primary: #8ccb4b;
+  --color-primary-pressed: #a4db69; /* lighter on hover: the opposite direction to light mode */
+  --color-on-primary: #10200a;
+  --color-highlight: #78be20;
+  --color-soft: #223a15;
+  --color-info: #86bee0;
+  --color-info-soft: #162b38;
+  --color-focus: #86bee0;
+  --color-success-soft: #22381a;
+  --color-success-text: #b5e08a;
+  --color-warn-soft: #3b3016;
   --color-warn-text: #f0cf8d;
-  --color-danger: #e58c84;
-  --color-danger-soft: #422a29;
-  --color-danger-text: #f0aaa3;
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 18%);
-  --shadow-md: 0 10px 28px rgb(0 0 0 / 22%);
-  --shadow-focus: 0 0 0 3px rgb(131 196 192 / 20%);
+  --color-danger: #c8423b;
+  --color-danger-pressed: #a9302a;
+  --color-on-danger: #ffffff;
+  --color-danger-soft: #3e2220;
+  --color-danger-text: #f2a8a2;
+  --color-neutral-soft: #273223;
+  --color-neutral-text: #b9c4b0;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow-md: 0 10px 28px rgb(0 0 0 / 35%);
 }
