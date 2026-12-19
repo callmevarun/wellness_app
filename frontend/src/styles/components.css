@@ -193,6 +193,15 @@ progress { accent-color: var(--color-primary); }
 }
 .theme-toggle:hover { color: var(--color-text); background: var(--color-surface-muted); }
 
+/* ---- Today card: the progress ring and the meal rows ---- */
+
+.ring-track { fill: none; stroke: var(--color-border); stroke-width: 7; }
+.ring-fill { fill: none; stroke: var(--color-primary); stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray 300ms ease; }
+.ring-text { fill: var(--color-text); font-size: 16px; font-weight: 600; font-family: var(--font-sans); }
+.meal-list { margin: 0; padding: 0; list-style: none; } /* no bullets, no indent */
+.meal-row { padding: var(--space-3) 0; }
+.meal-row + .meal-row { border-top: 1px solid var(--color-border); } /* a thin line between meals */
+
 /* ---- Weight chart: the SVG's colours come from the theme tokens, so it follows light and dark mode ---- */
 
 .chart-grid { stroke: var(--color-border); stroke-width: 1; }

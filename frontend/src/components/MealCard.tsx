@@ -76,25 +76,41 @@ function Picker({ row, onDone }: { row: MealRow; onDone: () => void }) {
   )
 }
 
-export default function MealCard({ row }: { row: MealRow }) {
+// The small status label on the right of a row. The WORD always shows, so colour is never the only clue.
+function MealChip({ row }: { row: MealRow }) {
+  if (row.status === 'CONSUMED') {
+    return row.usually_at_centre
+      ? <span className="chip chip-ok">{text.chipHadAtHome}</span> // a centre meal that was eaten at home instead
+      : <span className="chip chip-ok">{text.chipTaken}</span>
+  }
+  if (row.status === 'SKIPPED') return <span className="chip chip-neutral">{text.chipSkipped}</span>
+  if (row.usually_at_centre) return <span className="chip chip-neutral">{text.chipCentre}</span> // nothing to report
+  return <span className="chip chip-warn">{text.chipNotReported}</span>
+}
+
+// One meal, drawn as a row of the Today card. "primary" marks the one meal she should report next.
+export default function MealCard({ row, primary = false }: { row: MealRow; primary?: boolean }) {
   const [open, setOpen] = useState(false)
   const title = `${text.timeSlots[row.time_slot]} ${text.mealKinds[row.kind].toLowerCase()}`
   const taken = row.lines.map((l) => `${Number(l.quantity)} × ${l.product}`).join(', ')
+  const pending = row.status === 'PENDING'
 
   return (
-    <li className="card stack">
-      <div><strong>{title}</strong> · {row.scheduled_time}</div>
-      <div>{text.mealStatus[row.status]}{row.status === 'CONSUMED' && taken && `: ${taken}`}</div>
+    <li className="meal-row stack">
+      <div className="row row-between">
+        <div>
+          <strong>{title}</strong>
+          <div className="muted">{row.scheduled_time}{row.status === 'CONSUMED' && taken && ` · ${taken}`}</div>
+        </div>
+        <MealChip row={row} />
+      </div>
       {open ? (
         <Picker row={row} onDone={() => setOpen(false)} />
-      ) : row.status === 'PENDING' && row.usually_at_centre ? (
-        <>
-          <p className="muted">{text.centreNote}</p>
-          <button className="btn btn-secondary" onClick={() => setOpen(true)}>{text.hadAtHome}</button>
-        </>
+      ) : pending && row.usually_at_centre ? (
+        <button className="btn btn-secondary" onClick={() => setOpen(true)}>{text.hadAtHome}</button>
       ) : (
-        <button className={row.status === 'PENDING' ? 'btn btn-primary' : 'btn btn-secondary'} onClick={() => setOpen(true)}>
-          {row.status === 'PENDING' ? text.report : text.change}
+        <button className={pending && primary ? 'btn btn-primary' : pending ? 'btn btn-secondary' : 'btn btn-subtle'} onClick={() => setOpen(true)}>
+          {pending ? text.report : text.change}
         </button>
       )}
     </li>
