@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
 import BodyDetailsForm from '../components/BodyDetailsForm.tsx'
+import WeightChart from '../components/WeightChart.tsx'
 import WeightSummary from '../components/WeightSummary.tsx'
 import type { Summary } from '../components/WeightSummary.tsx'
 import { text } from '../strings'
@@ -20,6 +21,7 @@ export default function Records() {
       {weights.isPending && <p className="muted">{text.loading}</p>}
       {weights.isError && <p className="error" role="alert">{weights.error.message}</p>}
       {weights.data && <WeightSummary summary={weights.data.summary} />}
+      {weights.data && <WeightChart records={weights.data.records} target={weights.data.summary.target_weight} />}
       {weights.data && last5.length === 0 && <p className="muted">{text.noWeights}</p>}
       <ul className="stack plain-list">
         {last5.map((r) => (

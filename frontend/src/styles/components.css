@@ -15,6 +15,7 @@
 .stack > * + * { margin-top: var(--space-4); } /* an even gap between the children of an element */
 .row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .row-between { justify-content: space-between; } /* one thing on the left, one on the right */
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); } /* three figures side by side, even on a phone */
 .big-number { font-size: var(--text-xl); font-weight: 700; line-height: 1.2; } /* the one figure a card is about */
 .muted { color: var(--color-text-muted); font-size: var(--text-sm); }
 .plain-list { display: grid; gap: var(--space-3); padding: 0; list-style: none; } /* no bullets, no indent */
@@ -162,8 +163,9 @@ form.card > * + * { margin-top: var(--space-1); }
   border-radius: var(--radius-sm);
   transition: color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
 }
-.tab[aria-current='page'] { color: var(--color-text); background: var(--color-surface); border-color: var(--color-border); box-shadow: var(--shadow-sm); } /* the open tab */
+.tab[aria-current='page'], .tab[aria-pressed='true'] { color: var(--color-text); background: var(--color-surface); border-color: var(--color-border); box-shadow: var(--shadow-sm); } /* the open tab, or the pressed button */
 .tab[aria-current='page'] .badge { color: inherit; }
+button.tab { font-family: inherit; background: transparent; cursor: pointer; } /* a <button> used as a tab: drop the browser's button look */
 
 /* ---- Small pieces ---- */
 
@@ -190,6 +192,16 @@ progress { accent-color: var(--color-primary); }
   cursor: pointer;
 }
 .theme-toggle:hover { color: var(--color-text); background: var(--color-surface-muted); }
+
+/* ---- Weight chart: the SVG's colours come from the theme tokens, so it follows light and dark mode ---- */
+
+.chart-grid { stroke: var(--color-border); stroke-width: 1; }
+.chart-line { fill: none; stroke: var(--color-primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--color-surface); stroke: var(--color-primary); stroke-width: 2; }
+.chart-dot-last { fill: var(--color-primary); }
+.chart-target { stroke: var(--color-info); stroke-width: 1.5; stroke-dasharray: 6 4; } /* dashed: a goal, not a measurement */
+.chart-label { fill: var(--color-text-muted); font-size: 12px; font-family: var(--font-sans); }
+.chart-target-label { fill: var(--color-info); font-size: 12px; font-weight: 600; font-family: var(--font-sans); }
 
 /* ---- Screen sizes ---- */
 

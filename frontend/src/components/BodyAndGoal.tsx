@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { messagesFrom } from '../api/errors'
 import { text } from '../strings'
+import WeightChart from './WeightChart.tsx'
 import WeightSummary from './WeightSummary.tsx'
 import type { Summary } from './WeightSummary.tsx'
 
@@ -97,6 +98,7 @@ export default function BodyAndGoal({ customerId }: { customerId: string }) {
         </div>
       )}
       {weights.data && <WeightSummary summary={weights.data.summary} />}
+      {weights.data && <WeightChart records={weights.data.records} target={weights.data.summary.target_weight} />} {/* the history as a picture; the list further down is its text version */}
 
       <form className="card stack" onSubmit={submitWeight}>
         <h3>{text.recordWeight}</h3>
