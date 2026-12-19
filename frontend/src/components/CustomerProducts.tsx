@@ -4,41 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { messagesFrom } from '../api/errors'
 import { text } from '../strings'
+import AssignmentCard from './AssignmentCard.tsx'
+import type { Assignment } from './AssignmentCard.tsx'
 import type { Product } from './ProductForm.tsx'
-import ProductManage from './ProductManage.tsx'
-import type { PackageRow } from './ProductManage.tsx'
-import PurchaseForm from './PurchaseForm.tsx'
 
-interface Assignment { // one row from /customers/<id>/products/
-  id: string
-  product: Product
-  status: string
-  stock_in_hand: string
-  people_sharing: number
-  packages: PackageRow[]
-}
-
-function AssignmentCard({ item, customerId }: { item: Assignment; customerId: string }) {
-  const [buying, setBuying] = useState(false)
-  const stock = Number(item.stock_in_hand) // "60.00" becomes 60
-  const finished = item.status === 'COMPLETED'
-  return (
-    <li className={finished ? 'card stack muted' : 'card stack'}> {/* a finished product looks faded */}
-      <div><strong>{item.product.name}</strong></div>
-      <div>{text.statusWord[item.status] ?? item.status} · {text.sharedBy} {item.people_sharing}</div>
-      <div>{stock > 0 ? `${stock} ${item.product.consumption_unit} ${text.inStock}` : text.noStock}</div>
-      {!finished && (buying ? (
-        <PurchaseForm customerId={customerId} assignmentId={item.id}
-          suggestedSize={item.product.default_units_per_package} onDone={() => setBuying(false)} />
-      ) : (
-        <button className="btn btn-secondary" onClick={() => setBuying(true)}>{text.recordPurchase}</button>
-      ))}
-      <ProductManage customerId={customerId} assignmentId={item.id} status={item.status} people={item.people_sharing} packages={item.packages} />
-    </li>
-  )
-}
-
-function AssignForm({ customerId, taken }: { customerId: string; taken: Set<string> }) {
+function AssignForm({ customerId, taken, onDone }: { customerId: string; taken: Set<string>; onDone: () => void }) {
   const queryClient = useQueryClient()
   const products = useQuery({ queryKey: ['products'], queryFn: () => api<Product[]>('/api/inventory/products/') })
   const [productId, setProductId] = useState('')
@@ -51,8 +21,8 @@ function AssignForm({ customerId, taken }: { customerId: string; taken: Set<stri
       method: 'POST', body: { product_id: productId, people_sharing: Number(people) },
     }),
     onSuccess: async () => {
-      setProductId('')
       await queryClient.invalidateQueries({ queryKey: ['customer-products', customerId] })
+      onDone() // close the form: the new product is now in the list
     },
   })
 
@@ -76,29 +46,47 @@ function AssignForm({ customerId, taken }: { customerId: string; taken: Set<stri
         <input className="input" type="number" min={1} max={10} required value={people} onChange={(e) => setPeople(e.target.value)} />
       </label>
       {assign.isError && <div className="error" role="alert">{messagesFrom(assign.error).map((m) => <p key={m}>{m}</p>)}</div>}
-      <button className="btn btn-primary" disabled={assign.isPending || productId === ''}>{text.assign}</button>
+      <div className="row">
+        <button className="btn btn-primary" disabled={assign.isPending || productId === ''}>{text.assign}</button>
+        <button type="button" className="btn btn-secondary" onClick={onDone}>{text.cancel}</button>
+      </div>
     </form>
   )
 }
 
 export default function CustomerProducts({ customerId }: { customerId: string }) {
+  const [adding, setAdding] = useState(false) // is the "add a product" form open?
   const list = useQuery({
     queryKey: ['customer-products', customerId], // one cache entry per customer
     queryFn: () => api<Assignment[]>(`/api/inventory/customers/${customerId}/products/`),
   })
+  const all = list.data ?? []
+  const current = all.filter((a) => a.status !== 'COMPLETED') // active and paused
+  const finished = all.filter((a) => a.status === 'COMPLETED') // history, tucked away below
   // a finished course can be assigned again, so only unfinished ones block a product
-  const taken = new Set((list.data ?? []).filter((a) => a.status !== 'COMPLETED').map((a) => a.product.id))
+  const taken = new Set(current.map((a) => a.product.id))
 
   return (
     <section className="stack">
-      <h2>{text.customerProducts}</h2>
+      <div className="row row-between">
+        <h2>{text.customerProducts}</h2>
+        {!adding && <button className="btn btn-primary" onClick={() => setAdding(true)}>{text.addProduct}</button>}
+      </div>
+      {adding && <AssignForm customerId={customerId} taken={taken} onDone={() => setAdding(false)} />}
       {list.isPending && <p className="muted">{text.loading}</p>}
       {list.isError && <p className="error" role="alert">{list.error.message}</p>}
       {list.data?.length === 0 && <p className="muted">{text.noAssigned}</p>}
       <ul className="stack plain-list">
-        {list.data?.map((a) => <AssignmentCard key={a.id} item={a} customerId={customerId} />)}
+        {current.map((a) => <AssignmentCard key={a.id} item={a} customerId={customerId} />)}
       </ul>
-      <AssignForm customerId={customerId} taken={taken} />
+      {finished.length > 0 && (
+        <details>
+          <summary>{text.finishedProducts} ({finished.length})</summary>
+          <ul className="stack plain-list">
+            {finished.map((a) => <AssignmentCard key={a.id} item={a} customerId={customerId} />)}
+          </ul>
+        </details>
+      )}
     </section>
   )
 }

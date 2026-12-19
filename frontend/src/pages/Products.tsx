@@ -1,59 +1,60 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
+import ProductCard from '../components/ProductCard.tsx'
 import ProductForm from '../components/ProductForm.tsx'
 import type { Product } from '../components/ProductForm.tsx'
 import { text } from '../strings'
 
-function ProductCard({ product }: { product: Product }) {
-  const queryClient = useQueryClient()
-  const [editing, setEditing] = useState(false)
-  const toggle = useMutation({ // retire or restore: the product is never deleted
-    mutationFn: () => api(`/api/inventory/products/${product.id}/`, { method: 'PATCH', body: { is_active: !product.is_active } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['products'] }),
-  })
-
-  if (editing) return <li><ProductForm product={product} onDone={() => setEditing(false)} /></li>
-
-  const size = product.default_units_per_package
-  return (
-    <li className={product.is_active ? 'card stack' : 'card stack muted'}> {/* retired ones look faded */}
-      <strong>{product.name}</strong>
-      <div>
-        {text.productTypes[product.product_type]}
-        {size && ` · ${Number(size)} ${product.consumption_unit} ${text.perPack}`} {/* Number() drops ".00" */}
-        {!product.is_active && ` · ${text.retired}`} {/* a word, not only a colour */}
-      </div>
-      <div className="row">
-        <button className="btn btn-secondary" onClick={() => setEditing(true)}>{text.editProduct}</button>
-        <button className="btn btn-secondary" disabled={toggle.isPending} onClick={() => toggle.mutate()}>
-          {product.is_active ? text.retire : text.restore}
-        </button>
-      </div>
-      {toggle.isError && <p className="error" role="alert">{toggle.error.message}</p>}
-    </li>
-  )
-}
-
 export default function Products() {
   const [adding, setAdding] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const show = params.get('show') === 'removed' ? 'removed' : params.get('show') === 'all' ? 'all' : 'active' // the open filter lives in the address
+  const query = params.get('q') ?? ''
   const products = useQuery({ queryKey: ['products'], queryFn: () => api<Product[]>('/api/inventory/products/') })
-  // active products first, retired ones after (false sorts before true)
-  const sorted = [...(products.data ?? [])].sort((a, b) => Number(!a.is_active) - Number(!b.is_active))
+
+  function search(value: string) {
+    const next = new URLSearchParams(params) // copy, so the filter survives while typing
+    if (value) next.set('q', value)
+    else next.delete('q')
+    setParams(next, { replace: true }) // replace: one Back press leaves the page, not every letter
+  }
+
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const rows = (products.data ?? [])
+    .filter((p) => show === 'all' || (show === 'active') === p.is_active) // active, removed, or everything
+    .filter((p) => { // every typed word must appear in the name or the product type
+      const haystack = `${p.name} ${text.productTypes[p.product_type] ?? ''}`.toLowerCase()
+      return terms.every((term) => haystack.includes(term))
+    })
+    .sort((a, b) => Number(!a.is_active) - Number(!b.is_active) || a.name.localeCompare(b.name)) // active first, then A to Z
 
   return (
     <div className="stack"> {/* the shell around this page already provides <main> */}
-      <h1>{text.productsTitle}</h1>
-      {adding ? (
-        <ProductForm onDone={() => setAdding(false)} />
-      ) : (
-        <button className="btn btn-primary" onClick={() => setAdding(true)}>{text.addProduct}</button>
-      )}
+      <div className="row row-between">
+        <h1>{text.productsTitle}</h1>
+        {!adding && <button className="btn btn-primary" onClick={() => setAdding(true)}>{text.addProduct}</button>}
+      </div>
+      {adding && <ProductForm onDone={() => setAdding(false)} />}
+      <nav className="tabs">
+        <Link className="tab" to="/products" aria-current={show === 'active' ? 'page' : undefined}>{text.showActive}</Link>
+        <Link className="tab" to="/products?show=removed" aria-current={show === 'removed' ? 'page' : undefined}>{text.showRemoved}</Link>
+        <Link className="tab" to="/products?show=all" aria-current={show === 'all' ? 'page' : undefined}>{text.showAll}</Link>
+      </nav>
       {products.isPending && <p className="muted">{text.loading}</p>}
       {products.isError && <p className="error" role="alert">{products.error.message}</p>}
       {products.data?.length === 0 && <p className="muted">{text.noProducts}</p>}
+      {(products.data?.length ?? 0) > 0 && (
+        <>
+          <input className="input" type="search" autoComplete="off" aria-label={text.searchProducts}
+            placeholder={text.searchProducts} value={query} onChange={(e) => search(e.target.value)} />
+          <p className="muted" aria-live="polite">{rows.length} {rows.length === 1 ? text.productOne : text.productMany}</p>
+        </>
+      )}
+      {rows.length === 0 && (products.data?.length ?? 0) > 0 && <p className="muted">{text.noProductMatches}</p>}
       <ul className="stack plain-list">
-        {sorted.map((product) => <ProductCard key={product.id} product={product} />)}
+        {rows.map((product) => <ProductCard key={product.id} product={product} />)}
       </ul>
     </div>
   )

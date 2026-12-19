@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { text } from '../strings'
+import Icon from './Icon.tsx'
 
 export default function ThemeToggle() {
   // index.html has already set the theme on <html>, so start from that
@@ -16,6 +17,7 @@ export default function ThemeToggle() {
 
   return (
     <button type="button" className="theme-toggle" onClick={toggle}>
+      <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /> {/* shows what the button will switch TO */}
       {theme === 'dark' ? text.lightMode : text.darkMode}
     </button>
   )

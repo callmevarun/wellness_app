@@ -3,6 +3,7 @@ import { Outlet } from 'react-router' // the slot where the current page appears
 import { useMe } from '../auth/session'
 import { APP_NAME, text } from '../strings'
 import AppNav from './AppNav.tsx'
+import Icon from './Icon.tsx'
 import LogoutButton from './LogoutButton.tsx'
 import ThemeToggle from './ThemeToggle.tsx'
 
@@ -28,7 +29,7 @@ export default function AppShell() {
           aria-controls="app-menu" // ...and which element the button controls
           onClick={() => setMenuOpen(true)}
         >
-          <span aria-hidden="true">☰</span> {text.menu}
+          <Icon name="menu" size={18} /> {text.menu}
         </button>
       </header>
 
@@ -37,7 +38,7 @@ export default function AppShell() {
         <div className="shell-sidebar-head">
           <span className="shell-brand">{APP_NAME}</span>
           <button type="button" className="shell-close-btn" onClick={closeMenu}>
-            <span aria-hidden="true">✕</span> {text.closeMenu}
+            <Icon name="x" size={18} /> {text.closeMenu}
           </button>
         </div>
 

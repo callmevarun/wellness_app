@@ -14,6 +14,8 @@
 
 .stack > * + * { margin-top: var(--space-4); } /* an even gap between the children of an element */
 .row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.row-between { justify-content: space-between; } /* one thing on the left, one on the right */
+.big-number { font-size: var(--text-xl); font-weight: 700; line-height: 1.2; } /* the one figure a card is about */
 .muted { color: var(--color-text-muted); font-size: var(--text-sm); }
 .plain-list { display: grid; gap: var(--space-3); padding: 0; list-style: none; } /* no bullets, no indent */
 .plain-list > * + * { margin-top: 0; } /* the grid gap does the spacing, so .stack's margin must not add more */
@@ -38,6 +40,7 @@ a.card { display: flex; color: inherit; text-decoration: none; } /* a link style
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2); /* room between an icon and the label */
   min-height: var(--tap-size); /* big enough for a thumb */
   padding: 0.65rem 1.1rem;
   font: inherit;
@@ -62,6 +65,16 @@ a.card { display: flex; color: inherit; text-decoration: none; } /* a link style
 
 .btn-danger { color: var(--color-on-danger); background: var(--color-danger); }
 .btn-danger:hover:not(:disabled) { background: var(--color-danger-pressed); }
+
+/* ---- Facts: a small label above a value, in a grid that reflows (profile details) ---- */
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-4); margin: 0; }
+.facts dt { color: var(--color-text-muted); font-size: var(--text-sm); }
+.facts dd { margin: var(--space-1) 0 0; font-weight: 600; overflow-wrap: anywhere; } /* long emails wrap */
+
+/* ---- Collapsible section (<details>): the heading line is a big, easy tap target ---- */
+
+summary { display: flex; align-items: center; min-height: var(--tap-size); font-weight: 600; cursor: pointer; }
 
 /* ---- Notice: a banner that points out something waiting for the person ---- */
 
@@ -153,6 +166,8 @@ form.card > * + * { margin-top: var(--space-1); }
 .tab[aria-current='page'] .badge { color: inherit; }
 
 /* ---- Small pieces ---- */
+
+.icon { flex: none; } /* an icon never squashes when the text beside it is long */
 
 .badge { font-weight: 700; color: var(--color-primary); } /* the number carries the meaning; colour only adds emphasis */
 .person { display: flex; align-items: center; gap: var(--space-3); overflow-wrap: anywhere; } /* long emails wrap on narrow phones */

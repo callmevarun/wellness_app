@@ -80,9 +80,12 @@ export default function ProductManage({ customerId, assignmentId, status, people
         </div>
       )}
       {status !== 'COMPLETED' && (confirmComplete ? (
-        <div className="row">
-          <button className="btn btn-primary" disabled={setStatus.isPending} onClick={() => setStatus.mutate('COMPLETED')}>{text.yesFinish}</button>
-          <button className="btn btn-secondary" onClick={() => setConfirmComplete(false)}>{text.cancel}</button>
+        <div className="stack">
+          <p>{text.removeProductHelp}</p> {/* say exactly what happens before the red button */}
+          <div className="row">
+            <button className="btn btn-danger" disabled={setStatus.isPending} onClick={() => setStatus.mutate('COMPLETED')}>{text.yesFinish}</button>
+            <button className="btn btn-secondary" onClick={() => setConfirmComplete(false)}>{text.cancel}</button>
+          </div>
         </div>
       ) : (
         <div className="row">

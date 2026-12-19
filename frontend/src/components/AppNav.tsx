@@ -2,10 +2,13 @@ import { Link, useLocation } from 'react-router' // Link goes to a page; useLoca
 import { useMe } from '../auth/session'
 import { text } from '../strings'
 import AlertsTab from './AlertsTab.tsx'
+import Icon from './Icon.tsx'
+import type { IconName } from './Icon.tsx'
 
 interface Item {
   to: string // where the link goes
   label: string // the words on the link
+  icon: IconName // the picture beside the words
   isCurrent: (path: string) => boolean // true when this link should look "selected" for the open address
 }
 
@@ -13,13 +16,13 @@ const startsWith = (base: string) => (path: string) => path === base || path.sta
 
 // One list per role. Changing the menu later means editing only these two lists.
 const STAFF_ITEMS: Item[] = [
-  { to: '/', label: text.navCustomers, isCurrent: (p) => p === '/' || p.startsWith('/customers/') }, // a customer's profile belongs to this section
-  { to: '/products', label: text.navProducts, isCurrent: startsWith('/products') },
+  { to: '/', label: text.navCustomers, icon: 'users', isCurrent: (p) => p === '/' || p.startsWith('/customers/') }, // a customer's profile belongs to this section
+  { to: '/products', label: text.navProducts, icon: 'package', isCurrent: startsWith('/products') },
 ]
 const CUSTOMER_ITEMS: Item[] = [
-  { to: '/', label: text.navHome, isCurrent: (p) => p === '/' },
-  { to: '/stock', label: text.navStock, isCurrent: startsWith('/stock') },
-  { to: '/records', label: text.navRecords, isCurrent: startsWith('/records') },
+  { to: '/', label: text.navHome, icon: 'house', isCurrent: (p) => p === '/' },
+  { to: '/stock', label: text.navStock, icon: 'boxes', isCurrent: startsWith('/stock') },
+  { to: '/records', label: text.navRecords, icon: 'clipboard-list', isCurrent: startsWith('/records') },
 ]
 
 export default function AppNav({ onNavigate }: { onNavigate?: () => void }) { // onNavigate lets the phone menu close after a tap
@@ -39,10 +42,10 @@ export default function AppNav({ onNavigate }: { onNavigate?: () => void }) { //
           aria-current={item.isCurrent(pathname) ? 'page' : undefined} // the CSS and screen readers both read this
           onClick={onNavigate}
         >
-          {item.label}
+          <span className="nav-label"><Icon name={item.icon} />{item.label}</span> {/* icon and words kept together, so the badge sits at the far edge */}
         </Link>
       ))}
-      <AlertsTab className="nav-link" onNavigate={onNavigate} /> {/* same unread badge as before, new look */}
+      <AlertsTab className="nav-link" icon="bell" onNavigate={onNavigate} /> {/* same unread badge as before, new look */}
     </nav>
   )
 }

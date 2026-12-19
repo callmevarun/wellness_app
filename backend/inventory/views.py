@@ -54,13 +54,24 @@ class CustomerProductsView(APIView):
     permission_classes = [IsStaffRole]
 
     def get(self, request, customer_id):
-        get_object_or_404(CustomerProfile, pk=customer_id)         # clean 404 for an unknown customer
-        rows = (
+        profile = get_object_or_404(CustomerProfile, pk=customer_id)     # clean 404 for an unknown customer
+        rows = list(
             CustomerProduct.objects.filter(customer_id=customer_id)
             .select_related("product")
+            .prefetch_related("packages", "schedules")
             .order_by("-assigned_at")
         )
-        return Response([assignment_payload(a, with_packages=True) for a in rows])
+        # Staff see the same "about N days left" the customer sees: reuse the customer's own calculation.
+        # A finished (COMPLETED) product has no days left, so it is left out of the calculation.
+        cards = {c["customer_product"]: c for c in with_days_left(profile, [a for a in rows if a.status != CustomerProduct.Status.COMPLETED])}
+        payload = []
+        for a in rows:
+            item = assignment_payload(a, with_packages=True)
+            card = cards.get(str(a.pk))
+            item["days_left"] = card["days_left"] if card else None
+            item["days_left_pooled_label"] = card["days_left_pooled_label"] if card else None
+            payload.append(item)
+        return Response(payload)
 
     def post(self, request, customer_id):
         serializer = AssignProductSerializer(data=request.data)

@@ -111,6 +111,8 @@ def stock_card_payload(assignment):
         "consumption_unit": assignment.product.consumption_unit,
         "packaging_unit": assignment.product.packaging_unit,
         "people_sharing": assignment.people_sharing,
+        "status": assignment.status,                                          # ACTIVE or PAUSED here (finished ones are never listed)
+        "low_stock_threshold_days": assignment.low_stock_threshold_days,      # so the screen can flag "low stock" like the alerts do
         "total_remaining": str(sum((p.remaining_quantity for p in packages), 0)),
         "closed_count": sum(1 for p in packages if p.status == "UNOPENED"),
         "open_count": sum(1 for p in packages if p.status == "OPENED"),
