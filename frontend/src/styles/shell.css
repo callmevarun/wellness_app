@@ -63,14 +63,19 @@
   margin: 0 auto;
   padding: var(--space-6) var(--space-6) calc(var(--space-7) + env(safe-area-inset-bottom));
 }
-.shell-main:focus { outline: none; } /* it is only focused by the skip link */
 
 .skip-link { position: absolute; left: var(--space-3); top: -4rem; z-index: 100; padding: var(--space-2) var(--space-4); color: var(--color-on-primary); background: var(--color-primary); border-radius: var(--radius-sm); }
 .skip-link:focus { top: var(--space-3); } /* slides into view only when tabbed to */
 
+html.menu-open { overflow: hidden; } /* set while the phone menu is open: the page behind must not scroll */
+
 /* Phone-only parts are hidden on a laptop */
 .shell-topbar, .shell-scrim, .shell-close-btn { display: none; }
 
+.shell-topbar-actions { display: flex; align-items: center; gap: var(--space-2); }
+.shell-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--tap-size); height: var(--tap-size); color: var(--color-primary); border-radius: var(--radius-sm); }
+.shell-bell[aria-current='page'] { background: var(--color-soft); }
+.shell-bell-badge { position: absolute; top: 3px; right: 1px; min-width: 1.15rem; height: 1.15rem; padding: 0 var(--space-1); font-size: var(--text-xs); font-weight: 700; line-height: 1.15rem; text-align: center; color: var(--color-on-primary); background: var(--color-primary); border-radius: var(--radius-pill); }
 .shell-menu-btn { display: inline-flex; align-items: center; gap: var(--space-2); } /* icon plus word */
 .shell-menu-btn, .shell-close-btn {
   min-height: var(--tap-size);
@@ -85,6 +90,7 @@
 
 /* ---- Phone and small tablet: top bar + slide-in menu ---- */
 @media (max-width: 899px) {
+  html { scroll-padding-top: 4.5rem; } /* a focused or jumped-to item is never hidden under the sticky top bar */
   .shell { display: block; }
 
   .shell-topbar {

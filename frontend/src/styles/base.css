@@ -33,6 +33,7 @@ p { margin: 0; }
 a { color: var(--color-primary); text-underline-offset: 0.18em; }
 ::selection { color: var(--color-text); background: var(--color-soft); }
 :focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+[tabindex='-1']:focus-visible { box-shadow: none; } /* boxes that only take focus from our code (the page area) show no ring around the whole page */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
