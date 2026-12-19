@@ -76,6 +76,28 @@ function Picker({ row, onDone }: { row: MealRow; onDone: () => void }) {
   )
 }
 
+// For a centre meal that was reported as "had at home" by mistake: sends "skipped", which gives the stock back.
+function NotAtHome({ row }: { row: MealRow }) {
+  const queryClient = useQueryClient()
+  const undo = useMutation({
+    mutationFn: () => api('/api/tracking/my/meals/', {
+      method: 'POST', body: { schedule_id: row.schedule_id, consumption_date: row.consumption_date, status: 'SKIPPED' }, // no picks needed for a skip
+    }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-meals'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-stock'] }), // the scoops came back, so stock changed
+      ])
+    },
+  })
+  return (
+    <>
+      <button className="btn btn-secondary" disabled={undo.isPending} onClick={() => undo.mutate()}>{text.notAtHome}</button>
+      {undo.isError && <div className="error" role="alert">{messagesFrom(undo.error).map((m) => <p key={m}>{m}</p>)}</div>}
+    </>
+  )
+}
+
 // The small status label on the right of a row. The WORD always shows, so colour is never the only clue.
 function MealChip({ row }: { row: MealRow }) {
   if (row.status === 'CONSUMED') {
@@ -83,7 +105,7 @@ function MealChip({ row }: { row: MealRow }) {
       ? <span className="chip chip-ok">{text.chipHadAtHome}</span> // a centre meal that was eaten at home instead
       : <span className="chip chip-ok">{text.chipTaken}</span>
   }
-  if (row.status === 'SKIPPED') return <span className="chip chip-neutral">{text.chipSkipped}</span>
+  if (row.status === 'SKIPPED' && !row.usually_at_centre) return <span className="chip chip-neutral">{text.chipSkipped}</span>
   if (row.usually_at_centre) return <span className="chip chip-neutral">{text.chipCentre}</span> // nothing to report
   return <span className="chip chip-warn">{text.chipNotReported}</span>
 }
@@ -106,8 +128,13 @@ export default function MealCard({ row, primary = false }: { row: MealRow; prima
       </div>
       {open ? (
         <Picker row={row} onDone={() => setOpen(false)} />
-      ) : pending && row.usually_at_centre ? (
+      ) : row.usually_at_centre && row.status !== 'CONSUMED' ? ( // nothing reported yet, or reported and then undone
         <button className="btn btn-secondary" onClick={() => setOpen(true)}>{text.hadAtHome}</button>
+      ) : row.usually_at_centre ? ( // reported as "had at home": allow a change, or an undo
+        <div className="row">
+          <button className="btn btn-subtle" onClick={() => setOpen(true)}>{text.change}</button>
+          <NotAtHome row={row} />
+        </div>
       ) : (
         <button className={pending && primary ? 'btn btn-primary' : pending ? 'btn btn-secondary' : 'btn btn-subtle'} onClick={() => setOpen(true)}>
           {pending ? text.report : text.change}

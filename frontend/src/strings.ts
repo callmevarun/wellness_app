@@ -82,6 +82,7 @@ export const text = {
   report: 'Report',
   change: 'Change',
   hadAtHome: 'I had it at home',
+  notAtHome: "I didn't have it at home",
   centreNote: 'Usually made for you at the centre. Nothing to report unless you had it at home.',
   homeMealsReported: 'home meals reported',
   allReported: 'All home meals reported',
