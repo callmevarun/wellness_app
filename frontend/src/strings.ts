@@ -269,6 +269,8 @@ export const text = {
   targetDate: 'Target date',
   chartLabel: 'Weight over time',
   chartRange: 'Time range',
+  chartLatest: 'Latest',
+  chartHint: 'Tap or drag across the chart to read a weight.',
   chartRanges: { '1W': '1 week', '1M': '1 month', '3M': '3 months', '1Y': '1 year', ALL: 'All' } as Record<string, string>,
   weightTo: 'to',
   entryWord: 'entry',
