@@ -1,22 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
+import { useMe } from '../auth/session'
+import { FormErrors } from '../components/Field.tsx'
+import Icon from '../components/Icon.tsx'
+import NotificationCard from '../components/NotificationCard.tsx'
+import type { Notice } from '../components/notificationInfo.ts'
+import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
 
-interface Notice {
-  id: string
-  title: string
-  message: string
-  is_read: boolean
-  created_at: string
-}
+const SERVER_LIMIT = 50 // the server sends the newest 50
 
 export default function Notifications() {
   const queryClient = useQueryClient()
+  const toast = useToast()
+  const me = useMe()
   const list = useQuery({ queryKey: ['notifications'], queryFn: () => api<Notice[]>('/api/notifications/') })
 
   const refresh = () => Promise.all([
     queryClient.invalidateQueries({ queryKey: ['notifications'] }),
-    queryClient.invalidateQueries({ queryKey: ['unread-count'] }), // the number on the tab
+    queryClient.invalidateQueries({ queryKey: ['unread-count'] }), // the numbers on the sidebar and the phone's bell
   ])
   const markOne = useMutation({
     mutationFn: (id: string) => api(`/api/notifications/${id}/read/`, { method: 'POST' }),
@@ -24,31 +26,50 @@ export default function Notifications() {
   })
   const markAll = useMutation({
     mutationFn: () => api('/api/notifications/read-all/', { method: 'POST' }),
-    onSuccess: refresh,
+    onSuccess: async () => { await refresh(); toast(text.toastAllRead) },
   })
-  const anyUnread = (list.data ?? []).some((n) => !n.is_read)
+
+  const rows = list.data ?? []
+  const fresh = rows.filter((n) => !n.is_read) // "New": still waiting for her
+  const earlier = rows.filter((n) => n.is_read)
+  const card = (n: Notice) => (
+    <NotificationCard key={n.id} notice={n} role={me.data?.role} busy={markOne.isPending} onRead={(id) => markOne.mutate(id)} />
+  )
 
   return (
     <div className="stack"> {/* the shell around this page already provides <main> */}
       <h1>{text.alertsTitle}</h1>
-      {anyUnread && (
-        <button className="btn btn-secondary" disabled={markAll.isPending} onClick={() => markAll.mutate()}>{text.markAllRead}</button>
+      {rows.length > 0 && (
+        <div className="row row-between">
+          <p className="muted" aria-live="polite">{fresh.length > 0 ? `${fresh.length} ${text.unreadWord}` : text.noUnread}</p>
+          {fresh.length > 0 && (
+            <button className="btn btn-secondary" disabled={markAll.isPending} onClick={() => markAll.mutate()}>{text.markAllRead}</button>
+          )}
+        </div>
       )}
+      <FormErrors error={markAll.error ?? markOne.error} shown={[]} />
       {list.isPending && <p className="muted">{text.loading}</p>}
       {list.isError && <p className="error" role="alert">{list.error.message}</p>}
-      {list.data?.length === 0 && <p className="muted">{text.noAlerts}</p>}
-      <ul className="stack plain-list">
-        {list.data?.map((n) => (
-          <li key={n.id} className={n.is_read ? 'card stack muted' : 'card stack'}>
-            <div><strong>{n.title}</strong>{!n.is_read && <span className="badge"> {text.newWord}</span>}</div>
-            <div>{n.message}</div>
-            <div className="muted">{new Date(n.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</div>
-            {!n.is_read && (
-              <button className="btn btn-secondary" disabled={markOne.isPending} onClick={() => markOne.mutate(n.id)}>{text.markRead}</button>
-            )}
-          </li>
-        ))}
-      </ul>
+      {list.data?.length === 0 && (
+        <div className="empty card"> {/* the page is never just blank */}
+          <Icon name="circle-check" size={28} />
+          <strong>{text.caughtUp}</strong>
+          <p className="muted">{text.caughtUpHint}</p>
+        </div>
+      )}
+      {fresh.length > 0 && (
+        <section className="stack" aria-labelledby="alerts-new">
+          <h2 id="alerts-new">{text.alertsNew}</h2>
+          <ul className="stack plain-list">{fresh.map(card)}</ul>
+        </section>
+      )}
+      {earlier.length > 0 && (
+        <section className="stack" aria-labelledby="alerts-earlier">
+          <h2 id="alerts-earlier">{text.alertsEarlier}</h2>
+          <ul className="stack plain-list">{earlier.map(card)}</ul>
+        </section>
+      )}
+      {rows.length >= SERVER_LIMIT && <p className="muted">{text.alertsCap}</p>} {/* so a long list does not look complete when it is not */}
     </div>
   )
 }

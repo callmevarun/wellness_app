@@ -70,7 +70,7 @@ class InboxTests(TestCase):
         note(self.me, related_object_type="CUSTOMER_PRODUCT", related_object_id=uuid.uuid4())
         row = self.client_.get(URL).json()[0]
         self.assertEqual(set(row), {"id", "title", "message", "notification_type", "related_object_type",
-                                    "related_object_id", "is_read", "read_at", "created_at"})
+                                    "related_object_id", "customer_id", "is_read", "read_at", "created_at"})
         self.assertEqual(row["related_object_type"], "CUSTOMER_PRODUCT")
 
 

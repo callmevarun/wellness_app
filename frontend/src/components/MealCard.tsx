@@ -1,8 +1,12 @@
 import { useState } from 'react'
+import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { messagesFrom } from '../api/errors'
+import { fieldErrors } from '../api/errors'
+import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
+import Field, { FormErrors } from './Field.tsx'
+import SubmitButton from './SubmitButton.tsx'
 
 export interface MealRow { // one meal on one day, from /api/tracking/my/meals/
   schedule_id: string
@@ -21,6 +25,7 @@ export interface MealRow { // one meal on one day, from /api/tracking/my/meals/
 
 function Picker({ row, onDone }: { row: MealRow; onDone: () => void }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   // one flavour dropdown per scoop; all start on the first flavour (the "3 of the same" case)
   const [scoops, setScoops] = useState<string[]>(() => Array(row.choose_total).fill(row.options[0]?.customer_product ?? ''))
   const [people, setPeople] = useState(row.people_count ?? row.people_default)
@@ -36,49 +41,59 @@ function Picker({ row, onDone }: { row: MealRow; onDone: () => void }) {
           ...(status === 'CONSUMED' ? { picks, people_count: people } : {}) },
       })
     },
-    onSuccess: async () => {
+    onSuccess: async (_data, status) => { // the second argument is what was sent
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['my-meals'] }),
         queryClient.invalidateQueries({ queryKey: ['my-stock'] }), // stock just changed
       ])
+      toast(status === 'CONSUMED' ? text.toastMealReported : text.toastMealSkipped)
       onDone()
     },
   })
 
+  function submit(event: FormEvent) { // "Took it" is the form's submit button, so Enter works too
+    event.preventDefault()
+    if (send.isPending) return // a second tap while saving does nothing
+    send.mutate('CONSUMED')
+  }
+  const errors = fieldErrors(send.error)
+
   if (row.options.length === 0) return <p className="muted">{text.noFlavours}</p>
 
   return (
-    <div className="stack">
+    <form className="stack" onSubmit={submit}>
       {scoops.map((id, i) => (
-        <label key={i} className="field"> {/* index key is safe: the number of scoops never changes */}
-          {text.scoop} {i + 1}
+        // index key is safe: the number of scoops never changes
+        <Field key={i} label={`${text.scoop} ${i + 1}`}>
           <select className="input" value={id}
             onChange={(e) => setScoops(scoops.map((s, j) => (j === i ? e.target.value : s)))}>
             {row.options.map((o) => <option key={o.customer_product} value={o.customer_product}>{o.name}</option>)}
           </select>
-        </label>
+        </Field>
       ))}
       {row.people_default > 1 && (
-        <label className="field">
-          {text.madeFor}
+        <Field label={text.madeFor} errors={errors.people_count}>
           <input className="input" type="number" min={1} max={10} value={people} onChange={(e) => setPeople(Number(e.target.value))} />
-        </label>
+        </Field>
       )}
-      {send.isError && <div className="error" role="alert">{messagesFrom(send.error).map((m) => <p key={m}>{m}</p>)}</div>}
+      <FormErrors error={send.error} shown={['people_count']} />
       <div className="row">
-        <button className="btn btn-primary" disabled={send.isPending} onClick={() => send.mutate('CONSUMED')}>{text.tookIt}</button>
+        <SubmitButton pending={send.isPending} pendingLabel={send.variables === 'SKIPPED' ? text.tookIt : undefined}>{text.tookIt}</SubmitButton>
         {!row.usually_at_centre && ( // a centre meal that was not taken at home needs no report at all
-          <button className="btn btn-secondary" disabled={send.isPending} onClick={() => send.mutate('SKIPPED')}>{text.skipped}</button>
+          <button type="button" className="btn btn-secondary" disabled={send.isPending} onClick={() => send.mutate('SKIPPED')}>
+            {send.isPending && send.variables === 'SKIPPED' ? text.saving : text.skipped}
+          </button>
         )}
-        <button className="btn btn-secondary" onClick={onDone}>{text.cancel}</button>
+        <button type="button" className="btn btn-secondary" onClick={onDone}>{text.cancel}</button>
       </div>
-    </div>
+    </form>
   )
 }
 
 // For a centre meal that was reported as "had at home" by mistake: sends "skipped", which gives the stock back.
 function NotAtHome({ row }: { row: MealRow }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const undo = useMutation({
     mutationFn: () => api('/api/tracking/my/meals/', {
       method: 'POST', body: { schedule_id: row.schedule_id, consumption_date: row.consumption_date, status: 'SKIPPED' }, // no picks needed for a skip
@@ -88,12 +103,13 @@ function NotAtHome({ row }: { row: MealRow }) {
         queryClient.invalidateQueries({ queryKey: ['my-meals'] }),
         queryClient.invalidateQueries({ queryKey: ['my-stock'] }), // the scoops came back, so stock changed
       ])
+      toast(text.toastMealUndone)
     },
   })
   return (
     <>
       <button className="btn btn-secondary" disabled={undo.isPending} onClick={() => undo.mutate()}>{text.notAtHome}</button>
-      {undo.isError && <div className="error" role="alert">{messagesFrom(undo.error).map((m) => <p key={m}>{m}</p>)}</div>}
+      <FormErrors error={undo.error} shown={[]} />
     </>
   )
 }

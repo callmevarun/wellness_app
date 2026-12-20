@@ -2,10 +2,13 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { messagesFrom } from '../api/errors'
+import { fieldErrors } from '../api/errors'
+import { useToast } from '../hooks/useToast'
 import { FLEXIBLE } from '../mealRecipes'
 import { text } from '../strings'
+import Field, { FormErrors } from './Field.tsx'
 import type { Product } from './ProductForm.tsx'
+import SubmitButton from './SubmitButton.tsx'
 
 interface MealSchedule { id: string; kind: string; time_slot: string; scheduled_time: string }
 interface Assignment { id: string; product: Product; status: string }
@@ -14,6 +17,7 @@ const today = () => new Date().toLocaleDateString('en-CA')
 
 export default function MealCorrect({ customerId }: { customerId: string }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const schedules = useQuery({ queryKey: ['meal-schedules', customerId], queryFn: () => api<MealSchedule[]>(`/api/tracking/customers/${customerId}/meal-schedules/`) })
   const products = useQuery({ queryKey: ['customer-products', customerId], queryFn: () => api<Assignment[]>(`/api/inventory/customers/${customerId}/products/`) })
   const [open, setOpen] = useState(false)
@@ -50,56 +54,56 @@ export default function MealCorrect({ customerId }: { customerId: string }) {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['customer-products', customerId] })
+      toast(text.toastMealCorrected)
       setOpen(false); setReason('')
     },
   })
-  function submit(event: FormEvent) { event.preventDefault(); send.mutate() }
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (send.isPending) return // a second Enter while saving does nothing
+    send.mutate()
+  }
+  const errors = fieldErrors(send.error)
 
   if (!open) return <button className="btn btn-secondary" onClick={() => setOpen(true)}>{text.correctMealDay}</button>
 
   return (
     <form className="card stack" onSubmit={submit}>
       <h3>{text.correctMealDay}</h3>
-      <label className="field">
-        {text.mealKind}
+      <Field label={text.mealKind} errors={errors.schedule_id}>
         <select className="input" required value={scheduleId} onChange={(e) => chooseMeal(e.target.value)}>
           <option value="">{text.choose}</option>
           {(schedules.data ?? []).map((s) => <option key={s.id} value={s.id}>{text.mealKinds[s.kind]} · {text.timeSlots[s.time_slot]} · {s.scheduled_time}</option>)}
         </select>
-      </label>
-      <label className="field">
-        {text.dateLabel}
+      </Field>
+      <Field label={text.dateLabel} errors={errors.consumption_date}>
         <input className="input" type="date" required max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
-      <label className="field">
-        {text.whatHappened}
+      </Field>
+      <Field label={text.whatHappened} errors={errors.status}>
         <select className="input" value={status} onChange={(e) => setStatus(e.target.value as 'CONSUMED' | 'SKIPPED')}>
           <option value="CONSUMED">{text.mealStatus.CONSUMED}</option>
           <option value="SKIPPED">{text.mealStatus.SKIPPED}</option>
         </select>
-      </label>
+      </Field>
       {status === 'CONSUMED' && scoops.map((id, i) => (
-        <label key={i} className="field">
-          {text.scoop} {i + 1}
+        <Field key={i} label={`${text.scoop} ${i + 1}`}>
           <select className="input" value={id} onChange={(e) => setScoops(scoops.map((s, j) => (j === i ? e.target.value : s)))}>
             {options.map((a) => <option key={a.id} value={a.id}>{a.product.name}</option>)}
           </select>
-        </label>
+        </Field>
       ))}
       {status === 'CONSUMED' && meal && options.length === 0 && <p className="muted">{text.noFlavours}</p>}
       {status === 'CONSUMED' && (
-        <label className="field">
-          {text.madeFor}
+        <Field label={text.madeFor} errors={errors.people_count}>
           <input className="input" type="number" min={1} max={10} value={people} onChange={(e) => setPeople(e.target.value)} />
-        </label>
+        </Field>
       )}
-      <label className="field">
-        {text.reason}
+      <Field label={text.reason} errors={errors.reason}>
         <input className="input" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-      </label>
-      {send.isError && <div className="error" role="alert">{messagesFrom(send.error).map((m) => <p key={m}>{m}</p>)}</div>}
+      </Field>
+      <FormErrors error={send.error} shown={['schedule_id', 'consumption_date', 'status', 'people_count', 'reason']} />
       <div className="row">
-        <button className="btn btn-primary" disabled={send.isPending}>{text.saveCorrection}</button>
+        <SubmitButton pending={send.isPending}>{text.saveCorrection}</SubmitButton>
         <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)}>{text.cancel}</button>
       </div>
     </form>

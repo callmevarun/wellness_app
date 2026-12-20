@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api } from '../api/client'
+import Field, { FormErrors } from '../components/Field.tsx'
+import SubmitButton from '../components/SubmitButton.tsx'
 import { text } from '../strings'
 
 export default function ForgotPassword() {
@@ -13,6 +15,7 @@ export default function ForgotPassword() {
 
   function submit(event: FormEvent) {
     event.preventDefault() // no page reload
+    if (request.isPending) return // a second Enter while sending does nothing
     request.mutate()
   }
 
@@ -23,13 +26,12 @@ export default function ForgotPassword() {
         <p role="status">{text.resetSent}</p>
       ) : (
         <form className="card stack" onSubmit={submit}>
-          <label className="field">
-            {text.email}
+          <Field label={text.email}>
             <input className="input" type="email" autoComplete="username" required
               value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          {request.isError && <p className="error" role="alert">{request.error.message}</p>}
-          <button className="btn btn-primary" disabled={request.isPending}>{text.sendLink}</button>
+          </Field>
+          <FormErrors error={request.error} shown={[]} />
+          <SubmitButton pending={request.isPending} pendingLabel={text.sendingLink}>{text.sendLink}</SubmitButton>
         </form>
       )}
       <Link to="/login">{text.goLogin}</Link>

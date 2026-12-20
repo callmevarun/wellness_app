@@ -3,16 +3,11 @@ import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router' // reads ?uid=...&token=...
 import PasswordField from '../components/PasswordField.tsx'
-import { api, ApiError } from '../api/client'
+import { api } from '../api/client'
+import { fieldErrors } from '../api/errors'
+import { FormErrors } from '../components/Field.tsx'
+import SubmitButton from '../components/SubmitButton.tsx'
 import { text } from '../strings'
-
-function errorsFrom(error: Error): string[] { // weak password arrives as {"password": [...]}
-  if (error instanceof ApiError && error.status === 400) {
-    const data = error.data as { password?: string[] } // ? means it may be missing
-    if (data.password) return data.password
-  }
-  return [error.message] // expired link, rate limit, offline
-}
 
 export default function ResetPassword() {
   const [params] = useSearchParams()
@@ -28,8 +23,10 @@ export default function ResetPassword() {
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (reset.isPending) return // a second Enter while saving does nothing
     reset.mutate()
   }
+  const errors = fieldErrors(reset.error)
 
   return (
     <main className="page stack">
@@ -40,13 +37,9 @@ export default function ResetPassword() {
         <p role="status">{text.passwordChanged}</p>
       ) : (
         <form className="card stack" onSubmit={submit}>
-          <PasswordField label={text.newPassword} autoComplete="new-password" value={password} onChange={setPassword} />
-          {reset.isError && (
-            <div className="error" role="alert">
-              {errorsFrom(reset.error).map((message) => <p key={message}>{message}</p>)}
-            </div>
-          )}
-          <button className="btn btn-primary" disabled={reset.isPending}>{text.savePassword}</button>
+          <PasswordField label={text.newPassword} autoComplete="new-password" value={password} onChange={setPassword} errors={errors.password} />
+          <FormErrors error={reset.error} shown={['password']} /> {/* an expired link, rate limit, offline... */}
+          <SubmitButton pending={reset.isPending}>{text.savePassword}</SubmitButton>
         </form>
       )}
       <Link to="/forgot-password">{text.newLink}</Link> {/* way out if the link expired */}

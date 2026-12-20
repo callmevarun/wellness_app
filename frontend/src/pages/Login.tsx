@@ -1,7 +1,9 @@
 import { useState } from 'react' // remembers what is typed
 import type { FormEvent } from 'react' // type only, erased at build
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import Field, { FormErrors } from '../components/Field.tsx'
 import PasswordField from '../components/PasswordField.tsx'
+import SubmitButton from '../components/SubmitButton.tsx'
 import { api, refreshCsrf } from '../api/client'
 import { Link } from 'react-router' // changes page without reloading
 import { APP_NAME, text } from '../strings'
@@ -22,6 +24,7 @@ export default function Login() {
 
   function submit(event: FormEvent) {
     event.preventDefault() // stop the browser reloading the page
+    if (login.isPending) return // a second Enter while logging in does nothing
     login.mutate() // send the request
   }
 
@@ -29,14 +32,13 @@ export default function Login() {
     <main className="page stack">
       <h1>{text.welcome}<br />{APP_NAME}</h1> {/* <br /> starts a new line */}
       <form className="card stack" onSubmit={submit}> {/* a form lets the Enter key submit */}
-        <label className="field">
-          {text.email}
+        <Field label={text.email}>
           <input className="input" type="email" autoComplete="username" required
             value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
+        </Field>
         <PasswordField label={text.password} autoComplete="current-password" value={password} onChange={setPassword} />
-        {login.isError && <p className="error" role="alert">{login.error.message}</p>}
-        <button className="btn btn-primary" disabled={login.isPending}>{text.logIn}</button> {/* blocks double taps */}
+        <FormErrors error={login.error} shown={[]} /> {/* wrong password, too many attempts, offline... */}
+        <SubmitButton pending={login.isPending} pendingLabel={text.loggingIn}>{text.logIn}</SubmitButton> {/* blocks double taps */}
       </form>
       <div className="links"> {/* one link per line */}
         <Link to="/register">{text.goRegister}</Link>

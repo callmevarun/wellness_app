@@ -3,18 +3,11 @@ import type { FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query' // for actions that change data
 import { Link } from 'react-router' // changes page without reloading
 import PasswordField from '../components/PasswordField.tsx'
-import { api, ApiError } from '../api/client'
+import { api } from '../api/client'
+import { fieldErrors } from '../api/errors'
+import Field, { FormErrors } from '../components/Field.tsx'
+import SubmitButton from '../components/SubmitButton.tsx'
 import { text } from '../strings'
-
-// Django sends field errors as {"password": ["Too short.", ...]}, not as "detail"
-function errorsFrom(error: Error): string[] {
-  if (error instanceof ApiError && error.status === 400) {
-    const data = error.data as Record<string, string[]> // tell TypeScript the shape
-    const list = [...(data.email ?? []), ...(data.password ?? [])] // join both, either may be missing
-    if (list.length > 0) return list
-  }
-  return [error.message] // rate limit, offline and so on
-}
 
 export default function Register() {
   const [email, setEmail] = useState('')
@@ -26,8 +19,10 @@ export default function Register() {
 
   function submit(event: FormEvent) {
     event.preventDefault() // no page reload
+    if (register.isPending) return // a second Enter while sending does nothing
     register.mutate()
   }
+  const errors = fieldErrors(register.error) // what the server said about each box
 
   if (register.isSuccess) { // same words whether or not the email already existed
     return (
@@ -43,18 +38,13 @@ export default function Register() {
     <main className="page stack">
       <h1>{text.registerTitle}</h1>
       <form className="card stack" onSubmit={submit}>
-        <label className="field">
-          {text.email}
+        <Field label={text.email} errors={errors.email}>
           <input className="input" type="email" autoComplete="username" required
             value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <PasswordField label={text.password} autoComplete="new-password" value={password} onChange={setPassword} />
-        {register.isError && (
-          <div className="error" role="alert">
-            {errorsFrom(register.error).map((message) => <p key={message}>{message}</p>)} {/* one line each */}
-          </div>
-        )}
-        <button className="btn btn-primary" disabled={register.isPending}>{text.register}</button>
+        </Field>
+        <PasswordField label={text.password} autoComplete="new-password" value={password} onChange={setPassword} errors={errors.password} />
+        <FormErrors error={register.error} shown={['email', 'password']} /> {/* rate limit, offline... */}
+        <SubmitButton pending={register.isPending} pendingLabel={text.creatingAccount}>{text.register}</SubmitButton>
       </form>
       <Link to="/login">{text.goLogin}</Link>
     </main>
