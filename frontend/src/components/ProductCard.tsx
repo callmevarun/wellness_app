@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
+import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
 import ProductForm from './ProductForm.tsx'
 import type { Product } from './ProductForm.tsx'
@@ -8,12 +9,14 @@ import type { Product } from './ProductForm.tsx'
 // One product in the shop-wide list. "Remove" never deletes: it only stops the product being given to new customers.
 export default function ProductCard({ product }: { product: Product }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const [editing, setEditing] = useState(false)
   const [confirming, setConfirming] = useState(false) // true while the "are you sure?" step shows
   const toggle = useMutation({ // remove or restore: the product is never deleted
     mutationFn: () => api(`/api/inventory/products/${product.id}/`, { method: 'PATCH', body: { is_active: !product.is_active } }),
     onSuccess: async () => {
       setConfirming(false)
+      toast(product.is_active ? text.toastProductRemoved : text.toastProductRestored) // is_active still holds the value from before the change
       await queryClient.invalidateQueries({ queryKey: ['products'] })
     },
   })

@@ -2,14 +2,18 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { messagesFrom } from '../api/errors'
+import { fieldErrors } from '../api/errors'
+import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
 import AssignmentCard from './AssignmentCard.tsx'
 import type { Assignment } from './AssignmentCard.tsx'
+import Field, { FormErrors } from './Field.tsx'
 import type { Product } from './ProductForm.tsx'
+import SubmitButton from './SubmitButton.tsx'
 
 function AssignForm({ customerId, taken, onDone }: { customerId: string; taken: Set<string>; onDone: () => void }) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const products = useQuery({ queryKey: ['products'], queryFn: () => api<Product[]>('/api/inventory/products/') })
   const [productId, setProductId] = useState('')
   const [people, setPeople] = useState('1')
@@ -22,32 +26,33 @@ function AssignForm({ customerId, taken, onDone }: { customerId: string; taken: 
     }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['customer-products', customerId] })
+      toast(text.toastProductAssigned)
       onDone() // close the form: the new product is now in the list
     },
   })
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (assign.isPending) return // a second Enter or tap while saving does nothing
     assign.mutate()
   }
+  const errors = fieldErrors(assign.error)
 
   return (
     <form className="card stack" onSubmit={submit}>
       <h3>{text.assignTitle}</h3>
-      <label className="field">
-        {text.chooseProduct}
+      <Field label={text.chooseProduct} errors={errors.product_id}>
         <select className="input" required value={productId} onChange={(e) => setProductId(e.target.value)}>
           <option value="">{text.choose}</option>
           {options.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-      </label>
-      <label className="field">
-        {text.peopleSharing}
+      </Field>
+      <Field label={text.peopleSharing} errors={errors.people_sharing}>
         <input className="input" type="number" min={1} max={10} required value={people} onChange={(e) => setPeople(e.target.value)} />
-      </label>
-      {assign.isError && <div className="error" role="alert">{messagesFrom(assign.error).map((m) => <p key={m}>{m}</p>)}</div>}
+      </Field>
+      <FormErrors error={assign.error} shown={['product_id', 'people_sharing']} />
       <div className="row">
-        <button className="btn btn-primary" disabled={assign.isPending || productId === ''}>{text.assign}</button>
+        <SubmitButton pending={assign.isPending}>{text.assign}</SubmitButton>
         <button type="button" className="btn btn-secondary" onClick={onDone}>{text.cancel}</button>
       </div>
     </form>

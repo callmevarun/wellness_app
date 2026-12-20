@@ -2,12 +2,17 @@ import { useState } from 'react' // remembers which button was pressed
 import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { APPROVED_KEY, PENDING_KEY, usePendingCustomers } from '../api/customerQueries'
+import { APPROVED_KEY, INACTIVE_KEY, PENDING_KEY, usePendingCustomers } from '../api/customerQueries'
 import type { PendingCustomer } from '../api/customerQueries'
+import { fieldErrors } from '../api/errors'
+import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
+import Field, { FormErrors } from './Field.tsx'
+import SubmitButton from './SubmitButton.tsx'
 
 function PendingCard({ customer }: { customer: PendingCustomer }) { // one person, one set of state
   const queryClient = useQueryClient()
+  const toast = useToast()
   const [choice, setChoice] = useState<'APPROVED' | 'REJECTED' | null>(null) // null = nothing chosen yet
   const [reason, setReason] = useState('')
   const ready = customer.email_verified && customer.details_complete // Django enforces this too
@@ -16,18 +21,22 @@ function PendingCard({ customer }: { customer: PendingCustomer }) { // one perso
     mutationFn: () => api(`/api/customers/${customer.id}/status/`, { // backticks put the id into the address
       method: 'POST', body: { status: choice, reason },
     }),
+    onSuccess: () => toast(choice === 'APPROVED' ? text.toastAccountApproved : text.toastAccountRejected),
     // onSettled runs after success OR failure: if the other parent already decided, the list still updates
-    // refresh both lists: the person leaves Pending and, if approved, joins the Approved list and its count
+    // refresh the lists: the person leaves Pending and joins Approved (or Inactive if rejected)
     onSettled: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: PENDING_KEY }),
       queryClient.invalidateQueries({ queryKey: APPROVED_KEY }),
+      queryClient.invalidateQueries({ queryKey: INACTIVE_KEY }), // a rejected person lands here
     ]),
   })
 
   function submit(event: FormEvent) {
     event.preventDefault() // no page reload
+    if (decide.isPending) return // a second Enter or tap while saving does nothing
     decide.mutate()
   }
+  const errors = fieldErrors(decide.error)
 
   return (
     <li className="card stack">
@@ -44,21 +53,18 @@ function PendingCard({ customer }: { customer: PendingCustomer }) { // one perso
       ) : ( // second tap: confirm
         <form className="stack" onSubmit={submit}>
           {choice === 'REJECTED' && (
-            <label className="field">
-              {text.reason}
+            <Field label={text.reason} errors={errors.reason}>
               <input className="input" required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
-            </label>
+            </Field>
           )}
           <div className="row">
-            <button className="btn btn-primary" disabled={decide.isPending}>
-              {choice === 'APPROVED' ? text.confirmApprove : text.confirmReject}
-            </button>
+            <SubmitButton pending={decide.isPending}>{choice === 'APPROVED' ? text.confirmApprove : text.confirmReject}</SubmitButton>
             {/* type="button" stops this one submitting the form */}
             <button type="button" className="btn btn-secondary" onClick={() => setChoice(null)}>{text.cancel}</button>
           </div>
         </form>
       )}
-      {decide.isError && <p className="error" role="alert">{decide.error.message}</p>}
+      <FormErrors error={decide.error} shown={['reason']} />
     </li>
   )
 }

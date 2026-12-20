@@ -3,9 +3,12 @@ import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { APPROVED_KEY, INACTIVE_KEY, PENDING_KEY } from '../api/customerQueries'
-import { messagesFrom } from '../api/errors'
+import { fieldErrors } from '../api/errors'
+import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
+import Field, { FormErrors } from './Field.tsx'
 import StatusChip from './StatusChip.tsx'
+import SubmitButton from './SubmitButton.tsx'
 
 export interface HistoryRow { // one line of GET /api/customers/<id>/ "status_history"
   old_status: string
@@ -30,6 +33,7 @@ const HELP: Record<string, string> = { APPROVED: text.suspendWarning, SUSPENDED:
 
 export default function AccountStatus({ customerId, status, history }: Props) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const [asking, setAsking] = useState(false) // true while the "are you sure?" step shows
   const [reason, setReason] = useState('')
   const suspending = status === 'APPROVED' // the only move away from Approved
@@ -40,6 +44,7 @@ export default function AccountStatus({ customerId, status, history }: Props) {
       method: 'POST', body: { status: suspending ? 'SUSPENDED' : 'APPROVED', reason }, // Django refuses a suspension without a reason
     }),
     onSuccess: async () => {
+      toast(suspending ? text.toastAccountSuspended : status === 'SUSPENDED' ? text.toastAccountReinstated : text.toastAccountApproved)
       setAsking(false)
       setReason('')
       await Promise.all([ // the person moves between lists, so refresh the profile and every list
@@ -53,8 +58,10 @@ export default function AccountStatus({ customerId, status, history }: Props) {
 
   function submit(event: FormEvent) {
     event.preventDefault() // no page reload
+    if (change.isPending) return // a second Enter or tap while saving does nothing
     change.mutate()
   }
+  const errors = fieldErrors(change.error)
 
   return (
     <section className="card stack">
@@ -63,14 +70,13 @@ export default function AccountStatus({ customerId, status, history }: Props) {
         <form className="stack" onSubmit={submit}>
           <p>{HELP[status]}</p>
           {suspending && ( // only a suspension needs a reason
-            <label className="field">
-              {text.reason}
+            <Field label={text.reason} errors={errors.reason}>
               <input className="input" required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
-            </label>
+            </Field>
           )}
-          {change.isError && <div className="error" role="alert">{messagesFrom(change.error).map((m) => <p key={m}>{m}</p>)}</div>}
+          <FormErrors error={change.error} shown={['reason']} />
           <div className="row">
-            <button className={suspending ? 'btn btn-danger' : 'btn btn-primary'} disabled={change.isPending}>{CONFIRM_LABEL[status]}</button>
+            <SubmitButton className={suspending ? 'btn btn-danger' : 'btn btn-primary'} pending={change.isPending}>{CONFIRM_LABEL[status]}</SubmitButton>
             <button type="button" className="btn btn-secondary" onClick={() => setAsking(false)}>{text.cancel}</button>
           </div>
         </form>

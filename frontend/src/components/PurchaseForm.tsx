@@ -2,8 +2,11 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { messagesFrom } from '../api/errors'
+import { fieldErrors } from '../api/errors'
+import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
+import Field, { FormErrors } from './Field.tsx'
+import SubmitButton from './SubmitButton.tsx'
 
 interface Props {
   customerId: string
@@ -16,6 +19,7 @@ const today = () => new Date().toLocaleDateString('en-CA') // local date as YYYY
 
 export default function PurchaseForm({ customerId, assignmentId, suggestedSize, onDone }: Props) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const [count, setCount] = useState('1')
   const [size, setSize] = useState(suggestedSize ? String(Number(suggestedSize)) : '')
   const [date, setDate] = useState(today())
@@ -29,33 +33,33 @@ export default function PurchaseForm({ customerId, assignmentId, suggestedSize, 
     }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['customer-products', customerId] })
+      toast(text.toastStockAdded)
       onDone()
     },
   })
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (save.isPending) return // a second Enter or tap while saving does nothing
     save.mutate()
   }
+  const errors = fieldErrors(save.error) // what the server said about each field
 
   return (
     <form className="stack" onSubmit={submit}>
       <p className="muted">{text.purchaseReminder}</p>
-      <label className="field">
-        {text.packCount}
+      <Field label={text.packCount} errors={errors.package_count}>
         <input className="input" type="number" min={1} max={20} required value={count} onChange={(e) => setCount(e.target.value)} />
-      </label>
-      <label className="field">
-        {text.packSize}
+      </Field>
+      <Field label={text.packSize} errors={errors.units_per_package}>
         <input className="input" inputMode="decimal" required value={size} onChange={(e) => setSize(e.target.value)} />
-      </label>
-      <label className="field">
-        {text.purchaseDate}
+      </Field>
+      <Field label={text.purchaseDate} errors={errors.purchase_date}>
         <input className="input" type="date" required max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
-      {save.isError && <div className="error" role="alert">{messagesFrom(save.error).map((m) => <p key={m}>{m}</p>)}</div>}
+      </Field>
+      <FormErrors error={save.error} shown={['package_count', 'units_per_package', 'purchase_date']} /> {/* anything not tied to a box above */}
       <div className="row">
-        <button className="btn btn-primary" disabled={save.isPending}>{text.savePurchase}</button>
+        <SubmitButton pending={save.isPending}>{text.savePurchase}</SubmitButton>
         <button type="button" className="btn btn-secondary" onClick={onDone}>{text.cancel}</button>
       </div>
     </form>

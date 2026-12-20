@@ -8,6 +8,7 @@ import './styles/base.css'
 import './styles/components.css'
 import './styles/shell.css' // the sidebar / phone-menu layout; loaded last so it wins ties
 import App from './App.tsx'
+import ToastProvider from './components/ToastProvider.tsx'
 
 // Keeps a copy of every answer from the server so screens share data and don't ask twice
 const queryClient = new QueryClient()
@@ -15,9 +16,11 @@ const queryClient = new QueryClient()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <ToastProvider> {/* lets any screen show a short "saved" message */}
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </ToastProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

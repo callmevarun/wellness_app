@@ -18,6 +18,7 @@ const SHAPES = { // the drawing of each icon: just lines and curves on a 24 by 2
   'log-out': <><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></>,
   'menu': <><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></>,
   'x': <><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>,
+  'circle-check': <><circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" /></>,
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof SHAPES // so a typo like name="bel" is a build error, not a blank space

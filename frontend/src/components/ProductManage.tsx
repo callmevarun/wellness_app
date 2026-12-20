@@ -2,8 +2,11 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
-import { messagesFrom } from '../api/errors'
+import { fieldErrors } from '../api/errors'
+import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
+import Field, { FormErrors } from './Field.tsx'
+import SubmitButton from './SubmitButton.tsx'
 
 export interface PackageRow { id: string; original_quantity: string; remaining_quantity: string; purchase_date: string; status: string }
 
@@ -16,14 +19,20 @@ interface Props {
 }
 
 function PackageCorrection({ pack, refresh }: { pack: PackageRow; refresh: () => Promise<unknown> }) {
+  const toast = useToast()
   const [open, setOpen] = useState(false)
   const [left, setLeft] = useState(String(Number(pack.remaining_quantity)))
   const [reason, setReason] = useState('')
   const save = useMutation({
     mutationFn: () => api(`/api/inventory/packages/${pack.id}/adjust/`, { method: 'POST', body: { remaining_quantity: left, reason } }),
-    onSuccess: async () => { await refresh(); setOpen(false); setReason('') },
+    onSuccess: async () => { await refresh(); toast(text.toastCountCorrected); setOpen(false); setReason('') },
   })
-  function submit(event: FormEvent) { event.preventDefault(); save.mutate() }
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (save.isPending) return // a second Enter or tap while saving does nothing
+    save.mutate()
+  }
+  const errors = fieldErrors(save.error)
 
   return (
     <div className="stack">
@@ -33,17 +42,15 @@ function PackageCorrection({ pack, refresh }: { pack: PackageRow; refresh: () =>
       </div>
       {open && (
         <form className="stack" onSubmit={submit}>
-          <label className="field">
-            {text.reallyLeft}
+          <Field label={text.reallyLeft} errors={errors.remaining_quantity}>
             <input className="input" inputMode="decimal" required value={left} onChange={(e) => setLeft(e.target.value)} />
-          </label>
-          <label className="field">
-            {text.reason}
+          </Field>
+          <Field label={text.reason} errors={errors.reason}>
             <input className="input" required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
-          </label>
-          {save.isError && <div className="error" role="alert">{messagesFrom(save.error).map((m) => <p key={m}>{m}</p>)}</div>}
+          </Field>
+          <FormErrors error={save.error} shown={['remaining_quantity', 'reason']} />
           <div className="row">
-            <button className="btn btn-primary" disabled={save.isPending}>{text.saveCount}</button>
+            <SubmitButton pending={save.isPending}>{text.saveCount}</SubmitButton>
             <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)}>{text.cancel}</button>
           </div>
         </form>
@@ -54,17 +61,22 @@ function PackageCorrection({ pack, refresh }: { pack: PackageRow; refresh: () =>
 
 export default function ProductManage({ customerId, assignmentId, status, people, packages }: Props) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const [sharing, setSharing] = useState(String(people))
   const [confirmComplete, setConfirmComplete] = useState(false)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['customer-products', customerId] })
 
   const saveSharing = useMutation({
     mutationFn: () => api(`/api/inventory/customer-products/${assignmentId}/`, { method: 'PATCH', body: { people_sharing: Number(sharing) } }),
-    onSuccess: refresh,
+    onSuccess: async () => { await refresh(); toast(text.toastSharingSaved) },
   })
   const setStatus = useMutation({
     mutationFn: (next: string) => api(`/api/inventory/customer-products/${assignmentId}/status/`, { method: 'POST', body: { status: next } }),
-    onSuccess: async () => { setConfirmComplete(false); await refresh() },
+    onSuccess: async (_data, next) => { // the second argument is what was sent: the new status
+      setConfirmComplete(false)
+      await refresh()
+      toast(next === 'COMPLETED' ? text.toastProductEnded : next === 'PAUSED' ? text.toastProductPaused : text.toastProductResumed)
+    },
   })
   const error = saveSharing.error ?? setStatus.error
 
@@ -95,7 +107,7 @@ export default function ProductManage({ customerId, assignmentId, status, people
           <button className="btn btn-secondary" onClick={() => setConfirmComplete(true)}>{text.finishProduct}</button>
         </div>
       ))}
-      {error && <div className="error" role="alert">{messagesFrom(error).map((m) => <p key={m}>{m}</p>)}</div>}
+      <FormErrors error={error} shown={[]} />
       {packages.map((p) => <PackageCorrection key={p.id} pack={p} refresh={refresh} />)}
     </div>
   )
