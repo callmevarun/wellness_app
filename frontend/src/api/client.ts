@@ -60,10 +60,10 @@ function messageFrom(data: unknown): string {
 export async function api<T = unknown>(path: string, { method = 'GET', body }: Options = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (method !== 'GET') headers['X-CSRFToken'] = await csrfToken() // Django refuses writes without it
 
   let response: Response
   try {
+    if (method !== 'GET') headers['X-CSRFToken'] = await csrfToken() // Django refuses writes without it. Inside the try: fetching the token can fail offline too
     response = await fetch(path, {
       method,
       headers,

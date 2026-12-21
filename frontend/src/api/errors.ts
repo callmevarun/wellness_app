@@ -1,3 +1,4 @@
+import { text } from '../strings'
 import { ApiError } from './client'
 
 // Django's validation errors look like {"weight_kg": ["Enter a valid number."]}: one list per field.
@@ -24,4 +25,15 @@ export function messagesFrom(error: Error, skip: string[] = []): string[] {
     if (lines.length > 0 || skip.length > 0) return lines
   }
   return skip.length > 0 && byField ? [] : [error.message]
+}
+
+// A short title and a hint for a failed load, chosen by what went wrong. Used by QueryError.
+export function describeError(error: Error): { title: string; hint: string } {
+  const status = error instanceof ApiError ? error.status : -1
+  if (status === 0) return { title: text.errOfflineTitle, hint: text.networkError } // offline, or the server is down
+  if (status === 403) return { title: text.errForbiddenTitle, hint: text.errForbiddenHint }
+  if (status === 404) return { title: text.errNotFoundTitle, hint: text.errNotFoundHint }
+  if (status === 429) return { title: text.errTooManyTitle, hint: text.errTooManyHint }
+  if (status >= 500) return { title: text.errServerTitle, hint: text.errServerHint }
+  return { title: text.errGenericTitle, hint: error.message }
 }

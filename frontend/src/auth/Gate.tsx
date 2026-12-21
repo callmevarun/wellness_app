@@ -1,5 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router' // redirect, child slot, current address
-import { text } from '../strings'
+import QueryError from '../components/QueryError.tsx'
+import { Skeleton } from '../components/Skeleton.tsx'
+import { APP_NAME, text } from '../strings'
 import { pathFor, useMe } from './session'
 
 export default function Gate() { // wraps every real screen
@@ -10,12 +12,13 @@ export default function Gate() { // wraps every real screen
     return (
       <main className="page stack">
         {me.isError ? (
-          <>
-            <p role="alert">{me.error.message}</p>
-            <button className="btn btn-secondary" onClick={() => void me.refetch()}>{text.tryAgain}</button>
-          </>
+          <QueryError error={me.error} onRetry={() => void me.refetch()} /> // couldn't reach the server: say why, offer a retry
         ) : (
-          <p className="muted">{text.loading}</p>
+          <div className="start" role="status"> {/* the very first screen: the app's name and a calm placeholder, not bare text */}
+            <strong>{APP_NAME}</strong>
+            <Skeleton width="12rem" height="0.9rem" />
+            <span className="sr-only">{text.loading}</span>
+          </div>
         )}
       </main>
     )

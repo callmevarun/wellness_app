@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react' // state: is the phone menu open? effects and refs: focus and scroll handling
-import { Outlet } from 'react-router' // the slot where the current page appears
+import { Outlet, useLocation } from 'react-router' // the slot where the current page appears; the address
 import { useMe } from '../auth/session'
 import { APP_NAME, text } from '../strings'
 import { usePageTitle } from '../hooks/usePageTitle'
 import AlertsBell from './AlertsBell.tsx'
 import AppNav from './AppNav.tsx'
+import ErrorBoundary from './ErrorBoundary.tsx'
 import Icon from './Icon.tsx'
 import LogoutButton from './LogoutButton.tsx'
+import OfflineBanner from './OfflineBanner.tsx'
 import ThemeToggle from './ThemeToggle.tsx'
 
 // The frame around every signed-in page: sidebar on a laptop, top bar plus slide-in menu on a phone.
@@ -15,6 +17,7 @@ export default function AppShell() {
   const me = useMe()
   const [menuOpen, setMenuOpen] = useState(false)
   const role = me.data?.role
+  const { pathname } = useLocation()
   const menuButton = useRef<HTMLButtonElement>(null) // the Menu button in the top bar
   const closeButton = useRef<HTMLButtonElement>(null) // the first thing inside the open drawer
   const content = useRef<HTMLElement>(null) // the page area
@@ -95,7 +98,10 @@ export default function AppShell() {
       {menuOpen && <div className="shell-scrim" onClick={dismissMenu} aria-hidden="true" />} {/* dark layer behind the open phone menu; a tap on it closes the menu */}
 
       <main id="main" ref={content} className="shell-main" tabIndex={-1} inert={menuOpen}> {/* tabIndex -1 lets the skip link move focus here */}
-        <Outlet /> {/* the current page */}
+        <OfflineBanner /> {/* only visible while the connection is lost */}
+        <ErrorBoundary resetKey={pathname}> {/* a crash in one page keeps the sidebar and offers a way back */}
+          <Outlet /> {/* the current page */}
+        </ErrorBoundary>
       </main>
     </div>
   )
