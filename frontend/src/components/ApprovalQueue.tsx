@@ -7,7 +7,10 @@ import type { PendingCustomer } from '../api/customerQueries'
 import { fieldErrors } from '../api/errors'
 import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
+import EmptyState from './EmptyState.tsx'
 import Field, { FormErrors } from './Field.tsx'
+import QueryError from './QueryError.tsx'
+import { SkeletonList } from './Skeleton.tsx'
 import SubmitButton from './SubmitButton.tsx'
 
 function PendingCard({ customer }: { customer: PendingCustomer }) { // one person, one set of state
@@ -75,9 +78,9 @@ export default function ApprovalQueue() {
   return (
     <section className="stack">
       <h2>{text.queueTitle}</h2>
-      {pending.isError && <p className="error" role="alert">{pending.error.message}</p>}
-      {pending.isPending && <p className="muted">{text.loading}</p>}
-      {pending.data?.length === 0 && <p className="muted">{text.queueEmpty}</p>}
+      {pending.isError && <QueryError error={pending.error} onRetry={() => void pending.refetch()} />}
+      {pending.isPending && <SkeletonList rows={2} avatar />}
+      {pending.data?.length === 0 && <EmptyState icon="circle-check" title={text.queueEmpty} hint={text.emptyQueueHint} />}
       <ul className="stack plain-list">
         {pending.data?.map((customer) => <PendingCard key={customer.id} customer={customer} />)} {/* key tracks each row */}
       </ul>

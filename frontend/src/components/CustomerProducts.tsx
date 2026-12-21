@@ -7,8 +7,11 @@ import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
 import AssignmentCard from './AssignmentCard.tsx'
 import type { Assignment } from './AssignmentCard.tsx'
+import EmptyState from './EmptyState.tsx'
 import Field, { FormErrors } from './Field.tsx'
 import type { Product } from './ProductForm.tsx'
+import QueryError from './QueryError.tsx'
+import { SkeletonList } from './Skeleton.tsx'
 import SubmitButton from './SubmitButton.tsx'
 
 function AssignForm({ customerId, taken, onDone }: { customerId: string; taken: Set<string>; onDone: () => void }) {
@@ -78,9 +81,9 @@ export default function CustomerProducts({ customerId }: { customerId: string })
         {!adding && <button className="btn btn-primary" onClick={() => setAdding(true)}>{text.addProduct}</button>}
       </div>
       {adding && <AssignForm customerId={customerId} taken={taken} onDone={() => setAdding(false)} />}
-      {list.isPending && <p className="muted">{text.loading}</p>}
-      {list.isError && <p className="error" role="alert">{list.error.message}</p>}
-      {list.data?.length === 0 && <p className="muted">{text.noAssigned}</p>}
+      {list.isPending && <SkeletonList rows={2} />}
+      {list.isError && <QueryError error={list.error} onRetry={() => void list.refetch()} />}
+      {list.data?.length === 0 && !adding && <EmptyState icon="package" title={text.noAssigned} hint={text.emptyAssignedHint} />}
       <ul className="stack plain-list">
         {current.map((a) => <AssignmentCard key={a.id} item={a} customerId={customerId} />)}
       </ul>

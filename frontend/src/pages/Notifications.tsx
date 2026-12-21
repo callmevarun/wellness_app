@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { useMe } from '../auth/session'
+import EmptyState from '../components/EmptyState.tsx'
 import { FormErrors } from '../components/Field.tsx'
-import Icon from '../components/Icon.tsx'
 import NotificationCard from '../components/NotificationCard.tsx'
 import type { Notice } from '../components/notificationInfo.ts'
+import QueryError from '../components/QueryError.tsx'
+import { SkeletonList } from '../components/Skeleton.tsx'
 import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
 
@@ -48,15 +50,9 @@ export default function Notifications() {
         </div>
       )}
       <FormErrors error={markAll.error ?? markOne.error} shown={[]} />
-      {list.isPending && <p className="muted">{text.loading}</p>}
-      {list.isError && <p className="error" role="alert">{list.error.message}</p>}
-      {list.data?.length === 0 && (
-        <div className="empty card"> {/* the page is never just blank */}
-          <Icon name="circle-check" size={28} />
-          <strong>{text.caughtUp}</strong>
-          <p className="muted">{text.caughtUpHint}</p>
-        </div>
-      )}
+      {list.isPending && <SkeletonList rows={3} />}
+      {list.isError && <QueryError error={list.error} onRetry={() => void list.refetch()} />}
+      {list.data?.length === 0 && <EmptyState icon="circle-check" title={text.caughtUp} hint={text.caughtUpHint} />} {/* the page is never just blank */}
       {fresh.length > 0 && (
         <section className="stack" aria-labelledby="alerts-new">
           <h2 id="alerts-new">{text.alertsNew}</h2>

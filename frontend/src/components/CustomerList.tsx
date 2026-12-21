@@ -3,16 +3,20 @@ import { Link, useSearchParams } from 'react-router'
 import { fullName } from '../api/customerQueries'
 import type { CustomerRow } from '../api/customerQueries'
 import { text } from '../strings'
+import EmptyState from './EmptyState.tsx'
+import QueryError from './QueryError.tsx'
+import { SkeletonList } from './Skeleton.tsx'
 import StatusChip from './StatusChip.tsx'
 
 interface Props {
   list: UseQueryResult<CustomerRow[]> // which people to show (approved, inactive...), already fetched by the caller
   emptyText: string // what to say when the list is empty
+  emptyHint?: string // and what to do about it
   showStatus?: boolean // true for lists that mix statuses, so each card carries its status chip
 }
 
 // A searchable list of customer cards. It replaces ApprovedList, so the same list works for every tab.
-export default function CustomerList({ list, emptyText, showStatus = false }: Props) {
+export default function CustomerList({ list, emptyText, emptyHint, showStatus = false }: Props) {
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? '' // the search words live in the address, so Back from a profile keeps them
 
@@ -40,9 +44,9 @@ export default function CustomerList({ list, emptyText, showStatus = false }: Pr
 
   return (
     <section className="stack">
-      {list.isPending && <p className="muted">{text.loading}</p>}
-      {list.isError && <p className="error" role="alert">{list.error.message}</p>}
-      {list.data?.length === 0 && <p className="muted">{emptyText}</p>}
+      {list.isPending && <SkeletonList rows={4} avatar />}
+      {list.isError && <QueryError error={list.error} onRetry={() => void list.refetch()} />}
+      {list.data?.length === 0 && <EmptyState icon="users" title={emptyText} hint={emptyHint} />}
       {everyone.length > 0 && (
         <>
           <input className="input" type="search" autoComplete="off" aria-label={text.searchLabel}

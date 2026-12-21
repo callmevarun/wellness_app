@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
 import BodyDetailsForm from '../components/BodyDetailsForm.tsx'
+import EmptyState from '../components/EmptyState.tsx'
+import QueryError from '../components/QueryError.tsx'
+import { SkeletonList } from '../components/Skeleton.tsx'
 import WeightChart from '../components/WeightChart.tsx'
 import WeightSummary from '../components/WeightSummary.tsx'
 import type { Summary } from '../components/WeightSummary.tsx'
@@ -18,11 +21,11 @@ export default function Records() {
   return (
     <div className="stack"> {/* the shell around this page already provides <main> */}
       <h1>{text.recordsTitle}</h1>
-      {weights.isPending && <p className="muted">{text.loading}</p>}
-      {weights.isError && <p className="error" role="alert">{weights.error.message}</p>}
+      {weights.isPending && <SkeletonList rows={2} />}
+      {weights.isError && <QueryError error={weights.error} onRetry={() => void weights.refetch()} />}
       {weights.data && <WeightSummary summary={weights.data.summary} />}
       {weights.data && <WeightChart records={weights.data.records} target={weights.data.summary.target_weight} />}
-      {weights.data && last5.length === 0 && <p className="muted">{text.noWeights}</p>}
+      {weights.data && last5.length === 0 && <EmptyState icon="clipboard-list" title={text.emptyWeightsTitle} hint={text.emptyWeightsHint} />}
       <ul className="stack plain-list">
         {last5.map((r) => (
           <li key={r.id} className="card row">

@@ -6,6 +6,8 @@ import { fieldErrors } from '../api/errors'
 import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
 import Field, { FormErrors } from './Field.tsx'
+import QueryError from './QueryError.tsx'
+import { SkeletonList } from './Skeleton.tsx'
 import SubmitButton from './SubmitButton.tsx'
 
 interface Body { // the parts of /api/customers/me/ this form uses
@@ -54,6 +56,6 @@ function Form({ initial }: { initial: Body }) {
 
 export default function BodyDetailsForm() {
   const me = useQuery({ queryKey: ['my-body'], queryFn: () => api<Body>('/api/customers/me/') })
-  if (me.data === undefined) return me.isError ? <p className="error" role="alert">{me.error.message}</p> : <p className="muted">{text.loading}</p>
+  if (me.data === undefined) return me.isError ? <QueryError error={me.error} onRetry={() => void me.refetch()} /> : <SkeletonList rows={1} />
   return <Form initial={me.data} /> // mounted only once the data is here, so the boxes start filled
 }

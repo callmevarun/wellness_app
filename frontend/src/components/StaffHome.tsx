@@ -34,8 +34,8 @@ export default function StaffHome() {
         <Link className="tab" to="/?tab=inactive" aria-current={showInactive ? 'page' : undefined}>{text.inactiveTab}</Link>
       </nav>
       {showPending && <ApprovalQueue />}
-      {showInactive && <CustomerList list={inactive} emptyText={text.inactiveEmpty} showStatus />} {/* mixed statuses, so show chips */}
-      {!showPending && !showInactive && <CustomerList list={approved} emptyText={text.approvedEmpty} />}
+      {showInactive && <CustomerList list={inactive} emptyText={text.inactiveEmpty} emptyHint={text.emptyInactiveHint} showStatus />} {/* mixed statuses, so show chips */}
+      {!showPending && !showInactive && <CustomerList list={approved} emptyText={text.approvedEmpty} emptyHint={text.emptyApprovedHint} />}
     </>
   )
 }

@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
+import EmptyState from '../components/EmptyState.tsx'
 import ProductCard from '../components/ProductCard.tsx'
 import ProductForm from '../components/ProductForm.tsx'
 import type { Product } from '../components/ProductForm.tsx'
+import QueryError from '../components/QueryError.tsx'
+import { SkeletonList } from '../components/Skeleton.tsx'
 import { text } from '../strings'
 
 export default function Products() {
@@ -42,9 +45,13 @@ export default function Products() {
         <Link className="tab" to="/products?show=removed" aria-current={show === 'removed' ? 'page' : undefined}>{text.showRemoved}</Link>
         <Link className="tab" to="/products?show=all" aria-current={show === 'all' ? 'page' : undefined}>{text.showAll}</Link>
       </nav>
-      {products.isPending && <p className="muted">{text.loading}</p>}
-      {products.isError && <p className="error" role="alert">{products.error.message}</p>}
-      {products.data?.length === 0 && <p className="muted">{text.noProducts}</p>}
+      {products.isPending && <SkeletonList rows={3} />}
+      {products.isError && <QueryError error={products.error} onRetry={() => void products.refetch()} />}
+      {products.data?.length === 0 && !adding && (
+        <EmptyState icon="package" title={text.noProducts} hint={text.emptyProductsHint}>
+          <button className="btn btn-primary" onClick={() => setAdding(true)}>{text.addProduct}</button> {/* the next step, right where the emptiness is */}
+        </EmptyState>
+      )}
       {(products.data?.length ?? 0) > 0 && (
         <>
           <input className="input" type="search" autoComplete="off" aria-label={text.searchProducts}

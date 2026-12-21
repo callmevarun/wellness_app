@@ -6,6 +6,8 @@ import { fieldErrors } from '../api/errors'
 import { useToast } from '../hooks/useToast'
 import { text } from '../strings'
 import Field, { FormErrors } from './Field.tsx'
+import QueryError from './QueryError.tsx'
+import { SkeletonList } from './Skeleton.tsx'
 import SubmitButton from './SubmitButton.tsx'
 
 interface Details { // the fields we use from /api/customers/me/
@@ -66,8 +68,8 @@ export default function PendingDetails() {
 
   if (details.data === undefined) { // still loading, or failed
     return details.isError
-      ? <p className="error" role="alert">{details.error.message}</p>
-      : <p className="muted">{text.loading}</p>
+      ? <QueryError error={details.error} onRetry={() => void details.refetch()} />
+      : <SkeletonList rows={1} />
   }
   return details.data.details_complete
     ? <p>{text.status.PENDING}</p> // nothing left to do but wait

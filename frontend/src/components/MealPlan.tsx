@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { messagesFrom } from '../api/errors'
 import { text } from '../strings'
+import EmptyState from './EmptyState.tsx'
+import QueryError from './QueryError.tsx'
+import { SkeletonList } from './Skeleton.tsx'
 
 interface MealSchedule { // one row from /customers/<id>/meal-schedules/
   id: string
@@ -82,13 +85,12 @@ export default function MealPlan({ customerId }: { customerId: string }) {
   return (
     <section className="stack">
       <h2>{text.mealPlan}</h2>
-      {list.isPending && <p className="muted">{text.loading}</p>}
-      {list.isError && <p className="error" role="alert">{list.error.message}</p>}
+      {list.isPending && <SkeletonList rows={2} />}
+      {list.isError && <QueryError error={list.error} onRetry={() => void list.refetch()} />}
       {current.length === 0 && list.isSuccess && (
-        <>
-          <p className="muted">{text.noMeals}</p>
-          <button className="btn btn-primary" disabled={add.isPending} onClick={() => add.mutate(USUAL_PLAN)}>{text.usualPlan}</button>
-        </>
+        <EmptyState icon="clipboard-list" title={text.noMeals}>
+          <button className="btn btn-primary" disabled={add.isPending} onClick={() => add.mutate(USUAL_PLAN)}>{text.usualPlan}</button> {/* the next step, right where the emptiness is */}
+        </EmptyState>
       )}
       <ul className="stack plain-list">
         {current.map((s) => <ScheduleRow key={s.id} item={s} customerId={customerId} />)}

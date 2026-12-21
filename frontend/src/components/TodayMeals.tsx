@@ -1,8 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
 import { text } from '../strings'
+import EmptyState from './EmptyState.tsx'
 import MealCard from './MealCard.tsx'
 import type { MealRow } from './MealCard.tsx'
+import QueryError from './QueryError.tsx'
+import { SkeletonList } from './Skeleton.tsx'
 import TodayRing from './TodayRing.tsx'
 
 export default function TodayMeals() {
@@ -22,9 +25,9 @@ export default function TodayMeals() {
 
   return (
     <section className="stack">
-      {meals.isPending && <p className="muted">{text.loading}</p>}
-      {meals.isError && <p className="error" role="alert">{meals.error.message}</p>}
-      {meals.isSuccess && rows.length === 0 && <p className="muted">{text.noPlanYet}</p>}
+      {meals.isPending && <SkeletonList rows={3} />}
+      {meals.isError && <QueryError error={meals.error} onRetry={() => void meals.refetch()} />}
+      {meals.isSuccess && rows.length === 0 && <EmptyState icon="clipboard-list" title={text.emptyPlanTitle} hint={text.noPlanYet} />}
       {todayRows.length > 0 && (
         <div className="card stack">
           <div className="row">

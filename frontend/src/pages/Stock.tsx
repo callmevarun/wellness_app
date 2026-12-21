@@ -1,5 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api/client'
+import EmptyState from '../components/EmptyState.tsx'
+import QueryError from '../components/QueryError.tsx'
+import { SkeletonList } from '../components/Skeleton.tsx'
 import StockChip, { DaysLeft } from '../components/StockStatus.tsx'
 import { text } from '../strings'
 
@@ -23,9 +26,9 @@ export default function Stock() {
   return (
     <div className="stack"> {/* the shell around this page already provides <main> */}
       <h1>{text.stockTitle}</h1>
-      {stock.isPending && <p className="muted">{text.loading}</p>}
-      {stock.isError && <p className="error" role="alert">{stock.error.message}</p>}
-      {stock.data?.length === 0 && <p className="muted">{text.stockEmpty}</p>}
+      {stock.isPending && <SkeletonList rows={2} />}
+      {stock.isError && <QueryError error={stock.error} onRetry={() => void stock.refetch()} />}
+      {stock.data?.length === 0 && <EmptyState icon="boxes" title={text.emptyStockTitle} hint={text.stockEmpty} />}
       <ul className="stack plain-list">
         {stock.data?.map((card) => {
           const days = card.days_left === null ? null : Number(card.days_left)

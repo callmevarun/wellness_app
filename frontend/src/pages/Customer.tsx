@@ -5,6 +5,8 @@ import AccountStatus from '../components/AccountStatus.tsx'
 import BodyAndGoal from '../components/BodyAndGoal.tsx'
 import CustomerProducts from '../components/CustomerProducts.tsx'
 import CustomerSummary from '../components/CustomerSummary.tsx'
+import QueryError from '../components/QueryError.tsx'
+import { SkeletonList } from '../components/Skeleton.tsx'
 import type { Person } from '../components/CustomerSummary.tsx'
 import MealCorrect from '../components/MealCorrect.tsx'
 import MealPlan from '../components/MealPlan.tsx'
@@ -30,8 +32,8 @@ export default function Customer() {
   return (
     <div className="stack"> {/* the shell around this page already provides <main> */}
       <Link to={p ? (BACK_TO[p.approval_status] ?? '/') : '/'}>{text.backToCustomers}</Link>
-      {person.isPending && <p className="muted">{text.loading}</p>}
-      {person.isError && <p className="error" role="alert">{person.error.message}</p>}
+      {person.isPending && <SkeletonList rows={2} avatar />}
+      {person.isError && <QueryError error={person.error} onRetry={() => void person.refetch()} />} {/* an unknown id says "We couldn't find that" */}
       {p && id && (
         <>
           <CustomerSummary person={p} />
