@@ -1,9 +1,9 @@
 // Every word the user reads lives in this file, so adding another language later means filling in a second copy.
 // The app's name is a placeholder. Change it here, in index.html, and in the manifest inside vite.config.ts.
-export const APP_NAME = 'wellness_app'
+export const APP_NAME = 'Kenkou'
 
 export const text = {
-  tagline: 'Doses, stock and progress in one place.',
+  tagline: 'Better habits. Healthier lives.',
   connectionTitle: 'Server connection',
   checking: 'Checking the connection…',
   connected: 'Connected to the server',

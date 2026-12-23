@@ -7,6 +7,7 @@ import SubmitButton from '../components/SubmitButton.tsx'
 import { api, refreshCsrf } from '../api/client'
 import { Link } from 'react-router' // changes page without reloading
 import { APP_NAME, text } from '../strings'
+import Logo from '../components/Logo.tsx' // the sprout mark
 
 export default function Login() {
   const queryClient = useQueryClient()
@@ -30,6 +31,7 @@ export default function Login() {
 
   return (
     <main className="page stack">
+      <Logo size={72} /> {/* large mark above the heading */}
       <h1>{text.welcome}<br />{APP_NAME}</h1> {/* <br /> starts a new line */}
       <form className="card stack" onSubmit={submit}> {/* a form lets the Enter key submit */}
         <Field label={text.email}>

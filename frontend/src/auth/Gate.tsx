@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router' // redirect, child 
 import QueryError from '../components/QueryError.tsx'
 import { Skeleton } from '../components/Skeleton.tsx'
 import { APP_NAME, text } from '../strings'
+import Logo from '../components/Logo.tsx' // the sprout mark
 import { pathFor, useMe } from './session'
 
 export default function Gate() { // wraps every real screen
@@ -15,6 +16,7 @@ export default function Gate() { // wraps every real screen
           <QueryError error={me.error} onRetry={() => void me.refetch()} /> // couldn't reach the server: say why, offer a retry
         ) : (
           <div className="start" role="status"> {/* the very first screen: the app's name and a calm placeholder, not bare text */}
+            <Logo size={64} /> {/* mark on the start-up screen */}
             <strong>{APP_NAME}</strong>
             <Skeleton width="12rem" height="0.9rem" />
             <span className="sr-only">{text.loading}</span>

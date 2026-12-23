@@ -300,3 +300,8 @@ svg.chart-svg { display: block; touch-action: pan-y; } /* a sideways drag reads 
   .btn { width: 100%; } /* full-width buttons are easier to hit on a phone */
   .row .btn { width: auto; flex: 1 1 auto; } /* but buttons sharing a row split it */
 }
+/* Logo colours come from theme tokens, so dark mode follows by itself */
+.logo { flex-shrink: 0; align-self: center; }              /* never squashed; centred in column layouts */
+.logo-deep { fill: var(--color-primary); }                 /* left leaf */
+.logo-bright { fill: var(--color-highlight); }             /* right leaf */
+.logo-line { fill: none; stroke: var(--color-primary); stroke-width: 7; stroke-linecap: round; } /* stem and curve, round ends */

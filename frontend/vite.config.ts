@@ -17,9 +17,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'wellness_app',
-        short_name: 'wellness_app',
-        description: 'Wellness coaching: doses, stock and progress in one place.',
+        name: 'Kenkou',
+        short_name: 'Kenkou',
+        description: 'Better habits. Healthier lives.',
         theme_color: '#3F7D12',
         background_color: '#F6F9F1',
         display: 'standalone',
@@ -28,7 +28,7 @@ export default defineConfig({
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

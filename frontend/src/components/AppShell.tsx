@@ -8,6 +8,7 @@ import AppNav from './AppNav.tsx'
 import ErrorBoundary from './ErrorBoundary.tsx'
 import Icon from './Icon.tsx'
 import LogoutButton from './LogoutButton.tsx'
+import Logo from './Logo.tsx' // the sprout mark
 import OfflineBanner from './OfflineBanner.tsx'
 import ThemeToggle from './ThemeToggle.tsx'
 
@@ -57,7 +58,7 @@ export default function AppShell() {
       <a className="skip-link" href="#main" inert={menuOpen}>{text.skipToContent}</a> {/* keyboard users jump past the menu */}
 
       <header className="shell-topbar" inert={menuOpen}> {/* visible on phones only (see shell.css). inert: nothing behind the open drawer can be reached */}
-        <span className="shell-brand">{APP_NAME}</span>
+        <span className="shell-brand"><Logo /> {APP_NAME}</span>
         <div className="shell-topbar-actions">
           <AlertsBell /> {/* unread alerts, visible without opening the menu */}
           <button
@@ -76,7 +77,7 @@ export default function AppShell() {
       {/* One menu element for both layouts: a fixed sidebar on a laptop, a slide-in panel on a phone */}
       <aside id="app-menu" className={menuOpen ? 'shell-sidebar is-open' : 'shell-sidebar'}>
         <div className="shell-sidebar-head">
-          <span className="shell-brand">{APP_NAME}</span>
+          <span className="shell-brand"><Logo /> {APP_NAME}</span>
           <button ref={closeButton} type="button" className="shell-close-btn" onClick={dismissMenu}>
             <Icon name="x" size={18} /> {text.closeMenu}
           </button>
