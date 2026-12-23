@@ -2,6 +2,7 @@ import { useState } from 'react' // remembers what is typed
 import type { FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query' // for actions that change data
 import { Link } from 'react-router' // changes page without reloading
+import GoogleButton from '../components/GoogleButton.tsx' // sign in with Google
 import PasswordField from '../components/PasswordField.tsx'
 import { api } from '../api/client'
 import { fieldErrors } from '../api/errors'
@@ -46,6 +47,7 @@ export default function Register() {
         <FormErrors error={register.error} shown={['email', 'password']} /> {/* rate limit, offline... */}
         <SubmitButton pending={register.isPending} pendingLabel={text.creatingAccount}>{text.register}</SubmitButton>
       </form>
+      <GoogleButton /> {/* draws its own divider; nothing if not configured */}
       <Link to="/login">{text.goLogin}</Link>
     </main>
   )

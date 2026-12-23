@@ -305,3 +305,8 @@ svg.chart-svg { display: block; touch-action: pan-y; } /* a sideways drag reads 
 .logo-deep { fill: var(--color-primary); }                 /* left leaf */
 .logo-bright { fill: var(--color-highlight); }             /* right leaf */
 .logo-line { fill: none; stroke: var(--color-primary); stroke-width: 7; stroke-linecap: round; } /* stem and curve, round ends */
+/* Google sign-in */
+.google-waiting { height: 0; overflow: hidden; }           /* takes no room until the button exists */
+.divider { display: flex; align-items: center; gap: 12px; font-size: 0.875rem; opacity: 0.7; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid currentColor; opacity: 0.4; } /* the two lines */
+.google-holder { display: flex; justify-content: center; min-height: 44px; }

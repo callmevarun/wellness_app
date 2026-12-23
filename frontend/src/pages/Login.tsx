@@ -2,6 +2,7 @@ import { useState } from 'react' // remembers what is typed
 import type { FormEvent } from 'react' // type only, erased at build
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Field, { FormErrors } from '../components/Field.tsx'
+import GoogleButton from '../components/GoogleButton.tsx' // sign in with Google
 import PasswordField from '../components/PasswordField.tsx'
 import SubmitButton from '../components/SubmitButton.tsx'
 import { api, refreshCsrf } from '../api/client'
@@ -42,6 +43,7 @@ export default function Login() {
         <FormErrors error={login.error} shown={[]} /> {/* wrong password, too many attempts, offline... */}
         <SubmitButton pending={login.isPending} pendingLabel={text.loggingIn}>{text.logIn}</SubmitButton> {/* blocks double taps */}
       </form>
+      <GoogleButton /> {/* draws its own divider; nothing if not configured */}
       <div className="links"> {/* one link per line */}
         <Link to="/register">{text.goRegister}</Link>
         <Link to="/forgot-password">{text.goForgot}</Link>

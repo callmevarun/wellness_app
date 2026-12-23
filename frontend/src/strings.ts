@@ -301,6 +301,8 @@ export const text = {
   openMyStock: 'See my stock',
   openCustomer: 'Open customer',
   loggingIn: 'Logging in…',
+  orWord: 'or',
+  signingIn: 'Signing in…',
   creatingAccount: 'Creating account…',
   sendingLink: 'Sending…',
   checkingCode: 'Checking…',
