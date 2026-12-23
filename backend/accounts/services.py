@@ -165,3 +165,75 @@ def confirm_password_reset(uid, token, new_password):
         recipient_list=[user.email],
     )
     return user
+
+
+class GoogleSignInRefused(Exception):
+    """A genuine Google token that we still won't accept; the message is shown to the person."""
+
+
+def _google_is_authoritative(email, claims):
+    # Google runs gmail.com and Workspace domains ("hd"), so only there does it know who owns the mailbox today
+    return email.endswith("@gmail.com") or bool(claims.get("hd"))
+
+
+def sign_in_with_google(claims):
+    """Finds, links or creates the customer for an already-verified Google token."""
+    sub = claims.get("sub")                                       # Google's permanent id for this person
+    email = (claims.get("email") or "").strip().lower()
+    if not sub or not email or claims.get("email_verified") is not True:
+        raise GoogleSignInRefused("Your Google email address is not verified.")
+    trusted = _google_is_authoritative(email, claims)
+    try:
+        with transaction.atomic():                                # all the changes, or none
+            user = User.objects.filter(google_sub=sub).first()    # match by id first: emails can change
+            if user is None:
+                user = User.objects.filter(email=email).first()
+                if user is None:
+                    return _create_google_customer(sub, email, claims, trusted)
+                _link_google(user, sub, trusted)
+            _require_active_customer(user)
+    except IntegrityError:                                        # two requests created the same account at once
+        raise GoogleSignInRefused("Please try signing in again.")
+    return user
+
+
+def _require_active_customer(user):
+    if user.role != User.Role.CUSTOMER:                           # staff and admin keep password + MFA
+        raise GoogleSignInRefused("This account must sign in with email and password.")
+    if not user.is_active:
+        raise GoogleSignInRefused("This account is disabled.")
+
+
+def _link_google(user, sub, trusted):
+    _require_active_customer(user)                                # check BEFORE changing anything
+    if user.google_sub:                                           # already tied to a different Google account
+        raise GoogleSignInRefused("This email is linked to a different Google account.")
+    if not trusted:                                               # e.g. a Yahoo address: don't auto-link
+        raise GoogleSignInRefused("Please log in with your email and password.")
+    user.google_sub = sub
+    newly_verified = not user.email_verified
+    if newly_verified:
+        user.set_unusable_password()                              # a stranger may have set it in advance
+        user.email_verified = True
+    user.save(update_fields=["google_sub", "password", "email_verified"])
+    profile = getattr(user, "customer_profile", None)
+    if newly_verified and profile is not None:
+        customer_services.notify_staff_if_ready(profile)
+
+
+def _create_google_customer(sub, email, claims, trusted):
+    user = User(
+        email=email, role=User.Role.CUSTOMER, google_sub=sub, email_verified=trusted,
+        first_name=claims.get("given_name", "")[:150],            # 150 is the column's limit
+        last_name=claims.get("family_name", "")[:150],
+    )
+    user.set_unusable_password()                                  # "forgot password" can set one later
+    user.save()
+    profile = CustomerProfile.objects.create(user=user)           # starts PENDING like any sign-up
+    CustomerStatusHistory.objects.create(
+        customer=profile, old_status=None, new_status=CustomerProfile.ApprovalStatus.PENDING,
+        source=CustomerStatusHistory.Source.CUSTOMER, changed_by=user, reason="Registered with Google",
+    )
+    if not trusted:                                               # make them prove they own the mailbox
+        transaction.on_commit(lambda: send_verification_email(user))  # only after the rows are saved
+    return user

@@ -39,4 +39,7 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 class CodeSerializer(serializers.Serializer):
     code = serializers.CharField(max_length=32)           # an app code, or a recovery code
-    
+
+
+class GoogleCredentialSerializer(serializers.Serializer):
+    credential = serializers.CharField(max_length=4096)   # the ID token; the limit rejects huge junk

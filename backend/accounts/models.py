@@ -20,6 +20,8 @@ class User(AbstractUser):
     email = models.EmailField(unique=True)
     role = models.CharField(max_length=20, choices=Role.choices)
     email_verified = models.BooleanField(default=False)
+    # Google's permanent user id; NULL for password-only accounts (many NULLs don't break "unique")
+    google_sub = models.CharField(max_length=255, unique=True, null=True, blank=True)
 
     objects = CustomUserManager()
 

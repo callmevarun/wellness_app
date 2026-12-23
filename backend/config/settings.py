@@ -185,6 +185,7 @@ REST_FRAMEWORK = {
 # which is what you want while developing.
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Wellness App <no-reply@localhost>")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")   # empty means Google sign-in is off
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")   # where the verification link points
 
 
@@ -239,4 +240,4 @@ if not DEBUG:
 PASSWORD_RESET_TIMEOUT = 60 * 60  
 OTP_TOTP_ISSUER = "Wellness App"          # the name shown in the authenticator app
 OTP_TOTP_THROTTLE_FACTOR = 2              # failed codes lock a device out for 2, 4, 8... seconds
-OTP_STATIC_THROTTLE_FACTOR = 2 
+OTP_STATIC_THROTTLE_FACTOR = 2

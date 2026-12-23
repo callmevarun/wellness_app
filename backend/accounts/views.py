@@ -5,10 +5,10 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from . import mfa, services
+from . import google_signin, mfa, services
 from .access import get_access_state
 from .serializers import (
-    CodeSerializer, EmailSerializer, LoginSerializer, PasswordResetConfirmSerializer, RegisterSerializer, TokenSerializer,
+    CodeSerializer, EmailSerializer, GoogleCredentialSerializer, LoginSerializer, PasswordResetConfirmSerializer, RegisterSerializer, TokenSerializer,
 )
 GENERIC_REGISTER = {"detail": "If this email can be registered, a verification email has been sent."}
 GENERIC_RESEND = {"detail": "If this account needs verification, an email has been sent."}
@@ -152,3 +152,25 @@ class MfaVerifyView(APIView):
             payload["recovery_code_used"] = True
             payload["recovery_codes_remaining"] = mfa.recovery_codes_remaining(user)
         return Response(payload)
+
+
+@method_decorator(csrf_protect, name="dispatch")          # stops another site signing you into ITS account
+class GoogleLoginView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"                              # shares the password login's limit
+
+    def post(self, request):
+        serializer = GoogleCredentialSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            claims = google_signin.verify_credential(serializer.validated_data["credential"])
+            user = services.sign_in_with_google(claims)
+        except google_signin.InvalidGoogleToken:
+            return Response({"detail": "Google sign-in failed. Please try again."}, status=400)
+        except google_signin.GoogleUnavailable:
+            return Response({"detail": "Google sign-in is unavailable right now."}, status=503)
+        except services.GoogleSignInRefused as exc:
+            return Response({"detail": str(exc)}, status=403)
+        login(request, user)                              # the same session cookie as a password login
+        return Response({"access_state": get_access_state(user).value})
